@@ -1,0 +1,66 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Dados privados/pesados e pesos de modelos (guardar no Drive/armazenamento externo)
+data/*
+!data/.gitkeep
+!data/incoming/
+data/incoming/*
+!data/incoming/.gitkeep
+!data/incoming/README.md
+!data/sample_test/
+data/sample_test/*
+!data/sample_test/.gitkeep
+!data/raw/
+data/raw/*
+!data/raw/.gitkeep
+!data/external/
+data/external/*
+!data/external/.gitkeep
+!data/interim/
+data/interim/*
+!data/interim/megadetector/
+data/interim/megadetector/*
+!data/interim/megadetector/.gitkeep
+!data/processed/
+data/processed/*
+!data/processed/crops/
+data/processed/crops/*
+!data/processed/crops/.gitkeep
+!data/review/
+data/review/*
+!data/review/inbox/
+data/review/inbox/*
+!data/review/inbox/.gitkeep
+!data/review/corrected/
+data/review/corrected/*
+!data/review/corrected/.gitkeep
+!data/manifests/
+data/manifests/*
+!data/manifests/.gitkeep
+models/*
+!models/.gitkeep
+runs/*
+!runs/.gitkeep
+weights/
+*.pt
+*.onnx
+*.engine
+*.zip
+*.tar.gz
+
+# Sistema
+.DS_Store
+Thumbs.db
+
+# Imagens sem licença conhecida e material da apresentação (fica só local)
+assets/
+apresentacao/

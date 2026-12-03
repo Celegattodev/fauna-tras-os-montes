@@ -1,0 +1,24 @@
+projeto:
+  nome: "fauna-tras-os-montes"
+
+paths:
+  models: "models"
+  runs: "runs"
+  processed: "data/processed"
+
+dataset:
+  # "auto" treina todas as tarefas disponíveis no dataset local.
+  input_dir: "data/incoming"
+  task: "auto"
+  class_aliases: {}
+  detection_model: "yolo26s.pt"
+  detection_imgsz: 640
+  detection_batch: 16
+  classification_model: "yolo26s-cls.pt"
+  classification_imgsz: 224
+  classification_batch: 32
+  epochs: 50
+  patience: 15
+  seed: 42
+  workers: 2
+  cache: false

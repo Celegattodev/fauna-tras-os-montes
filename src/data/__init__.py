@@ -1,0 +1,1 @@
+"""Leitura de metadados, sequências de captura e preparação de recortes."""

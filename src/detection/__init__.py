@@ -1,0 +1,1 @@
+"""Integrações para localizar animais nas imagens de camera trap."""
