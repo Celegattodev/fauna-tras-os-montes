@@ -1,0 +1,45 @@
+# Configuração única do projeto, lida pelos três notebooks e pelos experimentos.
+# No Colab, os notebooks clonam o repositório do GitHub: alterações aqui só valem depois do push.
+
+drive:
+  base: /content/drive/MyDrive/fotoarmadilhas
+  pastas:
+    imagens: imagens_brutas          # entrada: <classe>/<fonte>/*.jpg
+    etapa1: saida_etapa1             # notebook 01: deteções, divisão, recortes
+    runs: runs_etapa2                # notebook 02: um subdiretório por treino + registro_experimentos.csv
+    pipeline: saida_pipeline         # notebook 03: um subdiretório por run avaliado
+
+classes:
+  especies: [corco, javali, lobo, outras_especies]   # classes do classificador
+  sem_recorte: [outros, vazia]                       # só testam o pipeline, não viram recortes
+
+deteccao:                      # MegaDetector V6 via sparrow-engine
+  modelo: MDV6-yolov10-e       # 'MDV6-yolov10-c' é menor e mais rápido
+  usar_gpu: false              # a versão GPU exige CUDA 12; o Colab vem com CUDA 13
+  conf_desenho: 0.20           # caixas guardadas e desenhadas
+  conf_recorte: 0.50           # só deteções confiáveis viram exemplos de treino
+  conf_pipeline: 0.30          # limiar do detector no pipeline completo (notebook 03)
+  margem: 0.05                 # margem do recorte (fração da caixa)
+  lado_minimo: 64              # ignora recortes menores (pixels)
+  imagem_inteira_se_falhar: true
+  # fontes cujo nome começa assim: se o detector falhar, a imagem é descartada (não vira recorte inteiro)
+  fontes_sem_imagem_inteira: [inat, lila, camtrap, commons]
+
+divisao:
+  proporcoes: [0.70, 0.15, 0.15]   # treino / validação / teste, por grupo de imagens quase iguais
+  phash_max_dist: 6                # distância de Hamming (0-64) para considerar duas imagens quase iguais
+  prefixo_teste_real: camtrap      # fontes que começam assim vão sempre para test_camtrap
+
+classificador:
+  modelos: [yolo26s-cls.pt, yolo11s-cls.pt]   # o primeiro é o principal
+  epochs: 50
+  patience: 15
+  imgsz: 224
+  batch: 32
+  seed: 42
+  alvo_acuracia: 0.95     # acurácia mínima nas decisões automáticas; o limiar é escolhido na VALIDAÇÃO
+
+pipeline:
+  run: ultimo             # pasta em runs_etapa2 a usar, ou "ultimo" (o treino mais recente)
+  modelo: yolo26s-cls     # subpasta do run com weights/best.pt
+  sempre_revisar: [lobo]  # espécies que sempre vão para revisão humana, qualquer que seja a confiança

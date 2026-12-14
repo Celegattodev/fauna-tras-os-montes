@@ -1,1 +1,0 @@
-"""Treino e inferência dos classificadores de espécies."""
