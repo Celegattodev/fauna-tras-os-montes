@@ -89,13 +89,14 @@ class Classificador:
             self.nomes = dict(self._yolo.names)
 
     def _preparar(self, img):
-        """Igual ao classify_transforms do ultralytics: lado menor = imgsz, corte central, 0-1, CHW."""
+        """Igual aos transforms do ultralytics (torchvision Resize(imgsz) + CenterCrop): lado menor = imgsz
+        (o maior é truncado, como no torchvision), corte central arredondado, 0-1, CHW."""
         w, h = img.size
-        s = self.imgsz / min(w, h)
-        img = img.resize((max(self.imgsz, round(w * s)), max(self.imgsz, round(h * s))), Image.BILINEAR)
+        n = self.imgsz
+        img = img.resize((n, int(n * h / w)) if w <= h else (int(n * w / h), n), Image.BILINEAR)
         w, h = img.size
-        x, y = (w - self.imgsz) // 2, (h - self.imgsz) // 2
-        img = img.crop((x, y, x + self.imgsz, y + self.imgsz))
+        x, y = int(round((w - n) / 2.0)), int(round((h - n) / 2.0))
+        img = img.crop((x, y, x + n, y + n))
         return np.asarray(img, dtype=np.float32).transpose(2, 0, 1) / 255.0
 
     def prever(self, recortes):

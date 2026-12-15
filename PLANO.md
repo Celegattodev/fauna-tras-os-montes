@@ -117,16 +117,19 @@ Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só
 - [ ] Medir no teste a taxa de automação e a precisão das decisões automáticas
 
 ### Fase 5: Ferramenta final (semana 3)
-- [ ] Levar a lógica do notebook 03 para `fauna/pipeline.py`, para o notebook, o script e a interface usarem o mesmo código
-- [ ] `classificar.py --entrada PASTA --saida PASTA`, com a estrutura da seção 3:
-  - bbox desenhada na imagem inteira
-  - original para `originais/` (exceto revisão)
+- [x] `fauna/pipeline.py` com a lógica da ferramenta (detector, classificador, regras, desenho, arquivos, log, desfazer), para o script, a interface e o notebook usarem o mesmo código
+- [ ] Notebook 03 passar a usar `fauna/pipeline.py` (hoje ainda tem a lógica própria, com as regras antigas)
+- [x] `classificar.py --entrada PASTA --saida PASTA`, com a estrutura da seção 3 (testado em 15/12 com 26 fotos copiadas):
+  - bbox desenhada na imagem inteira (verde = decidida, amarelo = vai para revisão, vermelho = pessoa/veículo)
+  - original para `originais/` (exceto revisão, que guarda a original em `revisao_humana/originais/`)
   - cópia para cada espécie quando houver duas espécies
-  - `resultados.csv` e `log_movimentos.csv`
-  - retomável (pula o que já foi processado)
-  - `--desfazer` (lê o log e devolve as fotos)
-  - `--simular` (só gera o CSV, sem mover nada)
-- [ ] Rodar **na CPU do PC, sem Colab**: exportar o classificador para ONNX ou OpenVINO; medir o tempo de um lote de 1000 fotos
+  - `resultados.csv` (uma linha por detecção) e `log_movimentos.csv`
+  - retomável: as fotos processadas saem da entrada; uma foto interrompida no meio não deixa cópias duplicadas
+  - `--desfazer` (lê o log e devolve as fotos; `--lote` desfaz só um lote). No teste, as 26 fotos voltaram idênticas (md5)
+  - `--simular` (só gera `resultados_simulacao.csv`, sem mover nada)
+  - nomes: subpastas viram prefixo (`cam1__IMG_0001.jpg`); nome repetido ganha `__dup1`
+- [x] Classificador em ONNX (`python classificar.py --exportar-onnx`): roda só com onnxruntime, sem torch, com as mesmas probabilidades do `best.pt` (diferença 0,0 em 25 recortes)
+- [ ] Medir o tempo de um lote de 1000 fotos (no teste de 26 fotos: ~0,3 s/foto na CPU, MegaDetector `-c` + classificador ONNX)
 - [ ] Testar sempre sobre uma **cópia** das fotos até confiar no `--desfazer`
 - [ ] Instalação simples: `requirements` da ferramenta e um `.bat` que abre tudo com dois cliques
 - [ ] Começar a escrever os **Métodos** do artigo

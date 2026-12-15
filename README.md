@@ -25,7 +25,15 @@ Espécies-alvo: **lobo-ibérico, javali e corço**. Saídas possíveis: `lobo`, 
    .venv-md\Scripts\python -m ipykernel install --user --name fauna-md --display-name "Python 3.12 (.venv-md, MegaDetector)"
    ```
    No VS Code, escolha o kernel *Python 3.12 (.venv-md, MegaDetector)*. Fora do Colab, os dados vêm de `drive.base_local` (`G:/My Drive/fotoarmadilhas`), e os modelos do MegaDetector, de `modelos/` no Drive. Na CPU, o `MDV6-yolov10-c` leva ~0,2 s por foto e o `-e` ~8 s (teste de 15/12/2026). Cada modelo tem o seu `progresso_<modelo>.jsonl`.
-5. **Experimentos** ficam à parte, em [notebooks/experimentos/](notebooks/experimentos/). Cada um responde a uma pergunta, é autossuficiente e compara com o run de referência:
+5. **Ferramenta de triagem** ([classificar.py](classificar.py), lógica em [fauna/pipeline.py](fauna/pipeline.py)): roda no PC, no `.venv-md`. Cada foto da entrada é **movida** para `vazia/`, `outros/`, `lobo/`, `javali/`, `corco/`, `outras_especies/` ou `revisao_humana/` (estrutura e regras no [PLANO.md](PLANO.md), seções 2 e 3). Teste sempre sobre uma cópia das fotos.
+   ```
+   .venv-md\Scripts\python classificar.py --entrada FOTOS --saida RESULTADO --simular   # só o CSV
+   .venv-md\Scripts\python classificar.py --entrada FOTOS --saida RESULTADO             # move as fotos
+   .venv-md\Scripts\python classificar.py --saida RESULTADO --desfazer                  # devolve tudo
+   ```
+   Usa o run de `pipeline.run` e o `limiar.txt` dele (`--limiar` e `pipeline.limiar_por_classe` mudam isso). O classificador é o `weights/best.onnx` do run, que roda sem torch. Para criá-lo depois de um treino novo, rode uma vez `classificar.py --exportar-onnx`, o que precisa de `pip install ultralytics` (com torch CPU) no mesmo ambiente.
+   **Interface gráfica** ([gui.py](gui.py)): dois cliques em `Triagem.bat`. A aba *Classificar* faz o mesmo que o comando acima, com botões de parar e desfazer. A aba *Revisão humana* mostra as fotos de `revisao_humana/` com a sugestão do modelo: teclas 1 a 6 marcam a classe e Enter confirma. Cada decisão vai para `revisoes.csv` (sugestão, decisão, se concordaram, segundos), e o "desfazer" do lote também desfaz as revisões. Lógica em [fauna/revisao.py](fauna/revisao.py).
+6. **Experimentos** ficam à parte, em [notebooks/experimentos/](notebooks/experimentos/). Cada um responde a uma pergunta, é autossuficiente e compara com o run de referência:
 
 | Experimento | Pergunta | Resultado |
 |---|---|---|

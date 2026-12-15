@@ -44,3 +44,5 @@ pipeline:
   run: ultimo             # pasta em runs_etapa2 a usar, ou "ultimo" (o treino mais recente)
   modelo: yolo26s-cls     # subpasta do run com weights/best.pt
   sempre_revisar: []  # espécies que sempre vão para revisão humana, qualquer que seja a confiança
+  limiar: run             # limiar do classificador: 'run' = limiar.txt do run, ou um número (classificar.py)
+  limiar_por_classe: {}   # ex.: {lobo: 0.98} para exigir mais confiança só no lobo
