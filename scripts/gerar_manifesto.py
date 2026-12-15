@@ -17,8 +17,11 @@ MOTIVOS = {
     'corco_veados_genericos_roboflow': 'Roboflow "Deer": a maioria não é corço (outras espécies de veado)',
     'lobo_roboflow_misturado': 'Roboflow de lobo: misturava cães e lobos-árticos',
     'excedente_reducao_50': 'redução para 50 imagens por espécie (prazo); pode voltar',
+    'lila_vazias_com_animal': 'rotulada "empty" no LILA, mas tem um animal visível',
+    'gbif_xenocanto_espectrogramas': 'GBIF/Xeno-canto: espectrograma de som de ave, não é foto',
 }
-CLASSE_DESCARTE = {'corco_veados_genericos_roboflow': 'corco', 'lobo_roboflow_misturado': 'lobo'}
+CLASSE_DESCARTE = {'corco_veados_genericos_roboflow': 'corco', 'lobo_roboflow_misturado': 'lobo',
+                   'lila_vazias_com_animal': 'vazia'}
 
 
 def origem(fonte):
@@ -26,6 +29,8 @@ def origem(fonte):
         return 'iNaturalist'
     if fonte.startswith('lila'):
         return 'LILA BC'
+    if fonte.startswith('gbif'):
+        return 'GBIF (fotoarmadilha)'
     if fonte.startswith('commons'):
         return 'Wikimedia Commons'
     if fonte.startswith('camtrap'):
@@ -45,7 +50,7 @@ def ler_atribuicoes(raizes):
                 idx[(classe, fonte, r['arquivo'])] = dict(
                     licenca=r.get('licenca', ''),
                     autor=r.get('observador') or r.get('autor') or r.get('dataset', ''),
-                    url=r.get('url_observacao') or r.get('url', ''))
+                    url=r.get('url_observacao') or r.get('url_ocorrencia') or r.get('url', ''))
     return idx
 
 

@@ -4,6 +4,8 @@ Pipeline em duas etapas para imagens de fotoarmadilha: **MegaDetector V6** (há 
 
 Espécies-alvo: **lobo-ibérico, javali e corço**. Saídas possíveis: `lobo`, `javali`, `corco`, `outras_especies` (inclui cão), `outros` (pessoas, veículos), `vazia` e `revisao_humana`.
 
+> Este README descreve **o que o projeto já faz**. O que ainda vai ser feito ou mudado (ferramenta para o usuário final, novos dados, métricas do artigo, cronograma até 24/01/2027) está em [PLANO.md](PLANO.md).
+
 ## Como reproduzir
 
 1. **Configuração**: os parâmetros estão todos em [config.yaml](config.yaml). No Colab, os notebooks clonam este repositório do GitHub; **uma mudança no `config.yaml` ou em `fauna/` só vale depois do push**.
@@ -48,13 +50,15 @@ MyDrive/fotoarmadilhas/
 
 Resumo atual (fonte: `manifesto_dados.csv`):
 
-| Classe | iNaturalist | Roboflow | LILA (noturnas) | Outras | Fotoarmadilhas reais (só teste) |
-|---|---|---|---|---|---|
-| corço | 50 | | 18 | | |
-| javali | | 50 | 25 | | 13 |
-| lobo | 50 (35 Península + 15 Europa) | | 27 | | |
-| outras espécies | | 50 | 23 | | 3 |
-| vazia | | | 30 | 30 (Wikimedia Commons) | |
+| Classe | GBIF (fotoarmadilha) | LILA BC (fotoarmadilha) | iNaturalist | Roboflow | Outras | Fotoarmadilhas reais (só teste) |
+|---|---|---|---|---|---|---|
+| corço | 300 | 18 (noturnas) | 50 | | | |
+| javali | 300 | 25 (noturnas) | | 50 | | 13 |
+| lobo | 145 (139 Peneda-Gerês) | 177 (27 noturnas + 150 dia/noite) | 50 (35 Península + 15 Europa) | | | |
+| outras espécies | 497 (19 espécies) | 23 (noturnas) | | 50 | | 3 |
+| vazia | | 28 | | | 30 (Wikimedia Commons) | |
+
+Contagens de 15/12/2026, **antes da conferência visual** das fotos do GBIF e das 150 novas do LILA (quadros sem o animal ainda não foram retirados).
 
 - **iNaturalist** — [scripts/baixar_inaturalist.py](scripts/baixar_inaturalist.py): grau de pesquisa, fora de cativeiro, licença CC (a maioria CC BY-NC), anotada como organismo (exclui fezes e pegadas), no máximo 15 fotos por observador.
   ```
@@ -62,11 +66,21 @@ Resumo atual (fonte: `manifesto_dados.csv`):
   python scripts/baixar_inaturalist.py lobo --max 300 --regiao europa
   ```
 - **LILA BC** — [scripts/baixar_lila.py](scripts/baixar_lila.py): fotoarmadilhas **noturnas** (infravermelho), uma por sequência, de vários locais, conferidas à mão. Adicionadas porque no treino quase só o lobo aparecia à noite e o classificador passou a dizer "lobo" para toda foto noturna real. Licença CDLA-Permissive-1.0, exceto Idaho Camera Traps (Idaho Department of Fish and Game: uso científico, venda proibida, citar o IDFG).
+- **LILA BC, outras fotos** — o mesmo script tem `--periodo dia|noite|todos` e `--classes`. É cumulativo (não repete fotos de nenhuma subpasta `lila*` da classe) e alterna entre bases e espécies. Em `outras_especies` entram cão, raposa, veado, texugo, geneta, gato, lebre, coelho, ouriço, gado, ovelha, cabra, cavalo e aves.
+  ```
+  python scripts/baixar_lila.py lila.csv.zip "G:/My Drive/fotoarmadilhas/imagens_brutas" --periodo dia --por-classe 100
+  ```
+- **GBIF** — [scripts/baixar_gbif.py](scripts/baixar_gbif.py) (adicionado e baixado em 15/12/2026): ocorrências de **fotoarmadilha** europeias (`MACHINE_OBSERVATION`) com foto e licença CC0, CC BY ou CC BY-NC. Inclui o monitoramento do **Parque Nacional da Peneda-Gerês** (CC BY 4.0), com lobos, javalis e corços fotografados no Norte de Portugal. Uma foto por ocorrência (o quadro do meio da sequência), no máximo 4 por câmera, alternando entre conjuntos de dados e espécies. **O GBIF põe cães (*Canis lupus familiaris*) dentro de "Canis lupus"**; o script os descarta do lobo (eram ~96% dos registros). A câmera de cada foto fica na coluna `local` do `atribuicoes.csv`.
+  ```
+  python scripts/baixar_gbif.py lobo --max 150
+  python scripts/baixar_gbif.py outras_especies --max 500
+  python scripts/baixar_gbif.py javali --max 300 --pais PT
+  ```
 - **Wikimedia Commons** — [scripts/baixar_commons.py](scripts/baixar_commons.py): paisagens de Montesinho e arredores sem animais, como `vazia`, conferidas à mão.
 - **Roboflow** — javali e outras espécies (arquivos soltos na pasta da classe).
 - **Fotoarmadilhas reais** — 16 fotos noturnas (13 de javali, 3 de outras espécies) de uma câmera parceira, só para teste (`camtrap_fotoarmadilha`). Uso a confirmar com quem cedeu as fotos.
 
-**Descartadas** (`descartados/`): Roboflow "Deer" (200; a maioria não é corço), Roboflow de lobo (149; misturava cães e lobos-árticos) e o excedente da redução para 50 por espécie (613; pode voltar).
+**Descartadas** (`descartados/`): 3 "fotos" de aves do GBIF que eram espectrogramas de som (Xeno-canto; o script agora ignora registros com áudio), Roboflow "Deer" (200; a maioria não é corço), Roboflow de lobo (149; misturava cães e lobos-árticos), 2 "vazias" do LILA que tinham um animal (erro de rótulo da base) e o excedente da redução para 50 por espécie (613; pode voltar).
 
 ## Decisões de método
 

@@ -23,7 +23,7 @@ deteccao:                      # MegaDetector V6 via sparrow-engine
   lado_minimo: 64              # ignora recortes menores (pixels)
   imagem_inteira_se_falhar: true
   # fontes cujo nome começa assim: se o detector falhar, a imagem é descartada (não vira recorte inteiro)
-  fontes_sem_imagem_inteira: [inat, lila, camtrap, commons]
+  fontes_sem_imagem_inteira: [inat, lila, gbif, camtrap, commons]
 
 divisao:
   proporcoes: [0.70, 0.15, 0.15]   # treino / validação / teste, por grupo de imagens quase iguais

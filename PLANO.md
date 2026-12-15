@@ -1,0 +1,182 @@
+# Plano de ação até a submissão do artigo (24/01/2027)
+
+Este arquivo descreve **o que ainda vai ser feito ou mudado**. O que já funciona está no [README.md](README.md).
+Escrito em 15/12/2026. Marque as caixas à medida que as tarefas forem feitas.
+
+## 1. Objetivo final
+
+Uma ferramenta que **roda no meu PC** (Windows, sem GPU NVIDIA; o Colab fica só para treinar). Eu escolho uma pasta com as fotos da fotoarmadilha, todas misturadas (animais, vazias, pessoas, outras espécies), e cada foto é **movida** para a pasta certa:
+
+```
+fotos misturadas (lote de até ~1000)
+   │
+   ▼  Etapa 1+2: MegaDetector V6 (uma passada só: caixas com categoria animal/pessoa/veículo + confiança)
+   ├─ nenhuma caixa acima do limiar ─────────────────────────► vazia/
+   ├─ só pessoa ou veículo ──────────────────────────────────► outros/          (com bbox)
+   └─ há animal (mesmo com pessoa junto) → recorte de cada animal → YOLO26-cls
+                 ├─ confiança ≥ limiar em lobo/javali/corço ──► lobo/ javali/ corco/   (com bbox)
+                 ├─ confiança ≥ limiar em outras_especies ────► outras_especies/       (com bbox)
+                 └─ confiança < limiar ───────────────────────► revisao_humana/        (com bbox)
+```
+
+Para o artigo: a ferramenta tem de funcionar para **lobo, javali e corço**, e as **métricas** têm de mostrar que ela ajuda quem tria as fotos.
+
+## 2. Requisitos decididos (15/12/2026)
+
+| Tema | Decisão |
+|---|---|
+| Prazo | Artigo final submetido em **24/01/2027** |
+| Usuários | Pessoas sem conhecimento técnico: interface gráfica desejável, se der tempo |
+| Dados | Sem fotos reais próprias. Usar fotos públicas com licença aberta (CC0, CC BY, CC BY-NC, CDLA). Eu confiro as identificações |
+| Mídia | Só fotos, a maioria não está em rajada |
+| Duas espécies na mesma foto | **Copiar para as duas pastas** |
+| Animal + pessoa | Segue para a classificação do animal |
+| Lobo | Com confiança ≥ limiar vai **direto para `lobo/`** (deixa de ir sempre para revisão) |
+| Limiar | **Escolhido pelos dados** (validação), não fixo em 60% |
+| Erro mais grave | Perder um animal em `vazia`. O detector prioriza o recall |
+| `outras_especies` | Cães, gatos, aves e todos os animais que não são as três espécies-alvo |
+| Imagem de saída | Imagem inteira com o retângulo (bbox) desenhado |
+| Original sem marcação | Vai para uma pasta de arquivo, **exceto** as que forem para revisão humana |
+| Arquivos | **Movidos** (não copiados) para as pastas de destino |
+| Onde roda | No PC, sem Colab se possível. Lotes de até ~1000 fotos |
+
+### Regras propostas que faltam confirmar
+
+- [ ] **Revisão humana**: a foto marcada e a original ficam em `revisao_humana/` até alguém decidir; depois da decisão, a marcada vai para a pasta da classe e a original para o arquivo.
+- [ ] **Vários animais na mesma foto**: cada animal é classificado; a foto vai para a pasta de cada espécie decidida com confiança e, se algum animal ficar abaixo do limiar, **também** para `revisao_humana/`.
+- [ ] **Vazia**: a foto vai para `vazia/` sem marcação (não há bbox para desenhar).
+
+## 3. Estrutura de saída da ferramenta
+
+```
+<pasta de saída>/
+  vazia/  outros/  lobo/  javali/  corco/  outras_especies/  revisao_humana/
+  originais/              fotos sem marcação (exceto as que estão em revisão)
+  resultados.csv          uma linha por foto e por animal: arquivo, categoria do detector, confiança,
+                          classe, confiança do classificador, destino(s)
+  log_movimentos.csv      origem → destino de cada arquivo, para desfazer
+```
+
+## 4. Dados: quanto e de onde
+
+O que mais importa é que sejam **fotos de fotoarmadilha** (ângulo baixo, infravermelho noturno, animal pequeno ou cortado no quadro). Fotos de iNaturalist (close-ups de dia) ensinam pouco sobre esse domínio: foi por isso que o modelo disse "lobo" para 100% dos recortes reais.
+
+| | Mínimo | Bom |
+|---|---|---|
+| Recortes de treino por espécie (lobo, javali, corço) | 200 | 400+ |
+| `outras_especies` | 300 | 600+ |
+| Fração de fotoarmadilha no treino | ≥ 50% | ≥ 70% |
+| Fração noturna (IR) em **cada** classe | ~40% | igual à das câmeras reais |
+| **Teste**, só fotoarmadilha, de câmeras que não entram no treino | 50 por espécie | 100 por espécie |
+| Teste do detector: vazias + pessoas/veículos | 100 + 30 | 300 + 50 |
+
+### Fontes
+
+| Fonte | Script | O que tem | Licença |
+|---|---|---|---|
+| **GBIF, fotoarmadilhas europeias** | [scripts/baixar_gbif.py](scripts/baixar_gbif.py) | Corço ~79 mil, javali ~29 mil, **lobo ~145** ocorrências (após tirar os cães). Inclui **Peneda-Gerês** (PT): ~3.900 corços, ~3.100 javalis, ~139 lobos, ~90 câmeras | CC0, CC BY 4.0 (poucas CC BY-NC) |
+| **LILA BC** | [scripts/baixar_lila.py](scripts/baixar_lila.py) | Lobo (Idaho, NACTI, WSU Lynx; EUA), javali (várias bases), corço (só Missouri Camera Traps), outras espécies e vazias | CDLA-Permissive; Idaho: uso científico, citar o IDFG |
+| iNaturalist | [scripts/baixar_inaturalist.py](scripts/baixar_inaturalist.py) | Já em uso, 50 por espécie. Bom para variedade, mas não é fotoarmadilha | CC (maioria BY-NC) |
+| Wikimedia Commons | [scripts/baixar_commons.py](scripts/baixar_commons.py) | Paisagens vazias da região | CC |
+
+Contagens do GBIF consultadas na API em 15/12/2026, filtradas por `MACHINE_OBSERVATION` e com foto. **Lobo continua a ser o gargalo**: Peneda-Gerês + LILA devem render ~150–250 fotos de lobo com o animal visível, depois de descartar os quadros vazios.
+
+Cuidados:
+- O rótulo vem da **sequência**: no quadro baixado o animal pode não aparecer ou estar minúsculo. O MegaDetector (notebook 01) descarta os quadros sem detecção (`gbif` e `lila` estão em `fontes_sem_imagem_inteira`), e eu confiro o resto.
+- As fotos têm uma **faixa de texto** (data, temperatura, marca da câmera). Se o modelo ver a faixa, pode aprender "faixa da câmera X = espécie Y". Os recortes do MegaDetector quase nunca a incluem, mas vale conferir nos exemplos de erro.
+- `outras_especies` precisa dos **confundidores**: cão (lobo), veado e gamo (corço), porco doméstico (javali), além do que é comum nas câmeras do Nordeste: raposa, gado, ovelha, cabra, cavalo, texugo, geneta, lebre e aves. Os dois scripts já alternam entre essas espécies.
+- Direitos: CC0 é domínio público. CC BY e CC BY-NC servem para um artigo acadêmico, citando a fonte. O `manifesto_dados.csv` guarda a licença de cada foto, e o artigo deve citar os conjuntos de dados.
+
+## 5. Fases e tarefas
+
+### Fase 1: Dados (semana 1)
+- [x] Script do GBIF (fotoarmadilhas europeias, sem cães no lobo, uma foto por ocorrência, limite por câmera)
+- [x] Script do LILA com `--periodo dia|noite|todos`, mais espécies em `outras_especies` e modo cumulativo
+- [x] **Lobo**: GBIF 145 (139 Peneda-Gerês) + LILA 150 (Idaho e WSU Lynx, dia e noite), além das 27 noturnas que já existiam
+- [x] GBIF: javali 300, corço 300, outras espécies 497 (19 espécies; 3 espectrogramas do Xeno-canto descartados)
+- [ ] Conferir as fotos do Arter.dk (Dinamarca, portal de cidadãos): podem não ser de fotoarmadilha
+- [ ] Talvez: LILA `--periodo dia` para javali, corço e vazias (equilibrar dia e noite por classe)
+- [ ] Rodar o notebook 01 (MegaDetector) e conferir os recortes de cada classe (apagar quadros sem o animal ou com outra espécie)
+- [ ] **Separar e congelar o teste**: câmeras inteiras (coluna `local`) que nunca entram no treino, incluindo câmeras de Peneda-Gerês
+- [ ] Mudar a divisão do notebook 01 para fontes de fotoarmadilha (`gbif`, `lila`): agrupar por **câmera** (`local`), não só por duplicata
+- [x] `gerar_manifesto.py` e atualizar a tabela de dados do README (refazer depois da conferência)
+- [ ] **Decisão em ~20/12** (depois da conferência; antes dela há 372 de lobo): se houver menos de 100 fotos de lobo de fotoarmadilha, manter o lobo com a limitação declarada no artigo e um limiar mais alto para ele
+
+Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só confirmo a espécie. O CVAT só vale a pena para fotos com duas espécies.
+
+### Fase 2: Detector, etapas 1 e 2 (semana 2)
+- [ ] Rodar o MegaDetector no teste (vazias, animais, pessoas e veículos) e escolher `deteccao.conf_pipeline` para **recall ≥ 99% em animais**
+- [ ] Medir quantas vazias viram falsos positivos (vão para classificação e acabam em revisão)
+- [ ] Comparar `MDV6-yolov10-e` e `MDV6-yolov10-c` em tempo na CPU e em recall
+
+### Fase 3: Classificador, etapa 3 (semana 2, semana leve por causa do Natal)
+- [ ] Retreinar YOLO26 e yolo11 com os dados novos (notebook 02)
+- [ ] Testar o tamanho `n` além do `s`: mais rápido na CPU, talvez com acurácia parecida
+- [ ] Comparação para o artigo: **só dados públicos antigos** vs **com fotoarmadilha** (mostra o efeito do domínio)
+
+### Fase 4: Regras de decisão e limiares (semana 2)
+- [ ] `pipeline.sempre_revisar: []` no `config.yaml` (lobo passa a ir direto)
+- [ ] Limiar escolhido na validação, global ou por classe (talvez mais alto para o lobo), com o critério `alvo_acuracia`
+- [ ] Medir no teste a taxa de automação e a precisão das decisões automáticas
+
+### Fase 5: Ferramenta final (semana 3)
+- [ ] Levar a lógica do notebook 03 para `fauna/pipeline.py`, para o notebook, o script e a interface usarem o mesmo código
+- [ ] `classificar.py --entrada PASTA --saida PASTA`, com a estrutura da seção 3:
+  - bbox desenhada na imagem inteira
+  - original para `originais/` (exceto revisão)
+  - cópia para cada espécie quando houver duas espécies
+  - `resultados.csv` e `log_movimentos.csv`
+  - retomável (pula o que já foi processado)
+  - `--desfazer` (lê o log e devolve as fotos)
+  - `--simular` (só gera o CSV, sem mover nada)
+- [ ] Rodar **na CPU do PC, sem Colab**: exportar o classificador para ONNX ou OpenVINO; medir o tempo de um lote de 1000 fotos
+- [ ] Testar sempre sobre uma **cópia** das fotos até confiar no `--desfazer`
+- [ ] Instalação simples: `requirements` da ferramenta e um `.bat` que abre tudo com dois cliques
+- [ ] Começar a escrever os **Métodos** do artigo
+
+### Fase 6: Interface e ciclo de revisão (semana 4)
+- [ ] **Tela de revisão** (prioridade, é onde a pessoa não técnica mais precisa de ajuda): mostra cada foto de `revisao_humana/` com a bbox e botões Lobo / Javali / Corço / Outras / Vazia. O clique move a foto e grava o rótulo em `revisoes.csv`
+- [ ] **Tela principal**: escolher a pasta, botão "Classificar", barra de progresso e resumo no fim
+- [ ] Tecnologia: Gradio (abre no navegador) ou Tkinter (janela nativa). Evitar `.exe` com PyInstaller: com PyTorch fica pesado e frágil
+- [ ] As revisões (`revisoes.csv`) viram dados de treino na próxima rodada (**aprendizado ativo**; vale uma frase no artigo como trabalho futuro ou resultado)
+
+### Fase 7: Avaliação final e artigo (semanas 4 e 5)
+- [ ] Avaliação completa no teste congelado (seção 6)
+- [ ] **Cronometragem**: eu triando 200 fotos à mão vs com a ferramenta (revisando só `revisao_humana/`)
+- [ ] **Congelar o código em 14/01**
+- [ ] Resultados, figuras (matriz de confusão, curva limiar × automação × precisão, exemplos de erro), discussão e limitações
+- [ ] README de uso para o usuário final
+
+## 6. Métricas do artigo ("provar que ajudou")
+
+| Métrica | O que mostra |
+|---|---|
+| **Recall de animais do detector** | Quantos animais foram perdidos em `vazia` (o erro mais grave) |
+| **Taxa de automação** | % das fotos decididas sem humano |
+| **Precisão das decisões automáticas**, por classe | De tudo que foi para `lobo/`, quanto é lobo mesmo, e assim por diante |
+| **Carga de revisão** | % das fotos que vão para `revisao_humana/` |
+| **Tempo economizado** | Triagem manual vs com a ferramenta (ex.: "de 40 min para 8 min em 200 fotos") |
+| Comparações | YOLO26 vs yolo11; só dados públicos vs com fotoarmadilha; dia vs noite |
+
+Com o teste pequeno, reportar **intervalos de confiança** (bootstrap ou Wilson). O teste vem de **câmeras que não estão no treino**; senão a métrica fica otimista.
+
+## 7. Cronograma
+
+| Semana | Datas | Foco | Entrega |
+|---|---|---|---|
+| 1 | 15–21/12 | Dados | Lobo primeiro; GBIF + LILA; MegaDetector; conferência; **teste congelado** |
+| 2 | 22–28/12 (Natal, semana leve) | Detector + treino + limiares | Limiar do detector, modelos retreinados, limiares do classificador |
+| 3 | 29/12–04/01 | Ferramenta | `classificar.py` rodando na CPU, com log/desfazer; tempo medido; Métodos do artigo |
+| 4 | 05–11/01 | Interface + avaliação | Tela de revisão e principal; avaliação final; cronometragem |
+| 5 | 12–18/01 | Artigo | **Código congelado em 14/01**; Resultados, figuras, discussão |
+| 6 | 19–24/01 | Folga | Revisão do texto, README de uso, **submissão em 24/01** |
+
+## 8. Riscos
+
+| Risco | Plano B |
+|---|---|
+| Poucas fotos de lobo em fotoarmadilha | Decidir em ~20/12: lobo com limiar mais alto e limitação declarada no artigo |
+| Atalhos do modelo (noite = lobo, faixa da câmera) | Equilibrar dia/noite por classe; conferir os exemplos de erro; experimentos 01 e 02 |
+| CPU lenta demais para 1000 fotos | Versão compacta do MegaDetector, classificador `n`, ONNX/OpenVINO; lotes menores |
+| Mover arquivos e perder fotos | `log_movimentos.csv`, `--desfazer`, `--simular` e testar sobre cópias |
+| Sem tempo para a interface | Entregar só a tela de revisão; a tela principal pode ser um `.bat` |
