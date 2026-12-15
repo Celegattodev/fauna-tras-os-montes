@@ -5,7 +5,8 @@
 Aba "Classificar": escolhe a pasta de fotos e a de saída e roda o mesmo processo do classificar.py,
 com barra de progresso, botão de parar (retomável) e botão de desfazer o último lote.
 Aba "Revisão": mostra as fotos de revisao_humana/ e a pessoa confirma a classe (teclas 1-6, Enter).
-As decisões vão para revisoes.csv (ver fauna/revisao.py).
+Também sorteia uma amostra de vazia/ para conferir se o detector perdeu algum animal.
+As decisões vão para revisoes.csv (ver fauna/revisao.py; números para o artigo: scripts/analisar_revisoes.py).
 """
 import csv
 import json
@@ -266,6 +267,7 @@ class App(tk.Tk):
         def tarefa():
             try:
                 feitas, falhas = desfazer(saida, lote)
+                revisao.descartar_lote(saida, lote)
                 txt = f'Lote {lote} desfeito ({feitas} operações).'
                 if falhas:
                     txt += f' {len(falhas)} falharam e continuam no {LOG}.'
@@ -286,6 +288,21 @@ class App(tk.Tk):
 
         lado = ttk.Frame(f, padding=(12, 0, 0, 0), width=290)
         lado.grid(row=0, column=1, sticky='ns')
+        modo = ttk.LabelFrame(lado, text='O que revisar', padding=6)
+        modo.pack(fill='x', pady=(0, 10))
+        self.modo = tk.StringVar(value=revisao.DUVIDOSA)
+        ttk.Radiobutton(modo, text='Fotos duvidosas (revisão humana)', variable=self.modo, value=revisao.DUVIDOSA,
+                        command=lambda: self._recarregar(sortear=True)).pack(anchor='w')
+        linha = ttk.Frame(modo)
+        linha.pack(anchor='w')
+        ttk.Radiobutton(linha, text='Amostra das vazias:', variable=self.modo, value=revisao.AMOSTRA_VAZIA,
+                        command=lambda: self._recarregar(sortear=True)).pack(side='left')
+        self.tam_amostra = tk.IntVar(value=30)
+        ttk.Spinbox(linha, from_=5, to=2000, increment=5, width=5, textvariable=self.tam_amostra).pack(side='left')
+        ttk.Button(linha, text='Sortear', width=8, command=lambda: self._recarregar(sortear=True)).pack(
+            side='left', padx=4)
+        self.rv_vazias = ttk.Label(modo, text='', foreground='gray', wraplength=270, justify='left')
+        self.rv_vazias.pack(anchor='w')
         self.rv_contador = ttk.Label(lado, text='', font=('Segoe UI', 13, 'bold'))
         self.rv_contador.pack(anchor='w')
         self.rv_arquivo = ttk.Label(lado, text='', foreground='gray', wraplength=270)
@@ -314,20 +331,32 @@ class App(tk.Tk):
         ttk.Button(lado, text='↶  Desfazer a última revisão   (Ctrl+Z)', command=self._voltar).pack(
             fill='x', pady=(14, 0))
         ttk.Button(lado, text='Recarregar a lista', command=self._recarregar).pack(fill='x', pady=4)
-        self.rv_stats = ttk.Label(lado, text='', foreground='gray', wraplength=270, justify='left')
-        self.rv_stats.pack(anchor='w', pady=(14, 0))
+        self.rv_stats = ttk.Label(f, text='', foreground='gray', justify='left')   # embaixo da foto
+        self.rv_stats.grid(row=1, column=0, sticky='w', pady=(4, 0))
 
-        self.pendentes, self.pos, self.feitos = [], 0, []
+        self.pendentes, self.pos, self.feitos, self._amostra_de = [], 0, [], None
         self._img, self._foto_tk, self._mostrada_em = None, None, time.time()
 
     def _ao_trocar_aba(self):
         if self.abas.index('current') == 1:
             self._recarregar()
 
-    def _recarregar(self):
+    def _vazias_mode(self):
+        return self.modo.get() == revisao.AMOSTRA_VAZIA
+
+    def _recarregar(self, sortear=False):
+        """Duvidosas: relê revisao_humana/. Vazias: a amostra só é sorteada de novo se pedido
+        (ou se a pasta mudou), para não trocar as fotos a cada troca de aba."""
         saida = self.saida.get().strip()
         try:
-            self.pendentes = revisao.carregar_pendentes(saida) if saida and Path(saida).is_dir() else []
+            if not (saida and Path(saida).is_dir()):
+                self.pendentes = []
+            elif not self._vazias_mode():
+                self._amostra_de = None
+                self.pendentes = revisao.carregar_pendentes(saida)
+            elif sortear or self._amostra_de != saida:
+                n = max(1, int(self.tam_amostra.get()))
+                self.pendentes, self._amostra_de, self.pos = revisao.amostra_vazias(saida, n), saida, 0
         except Exception:
             messagebox.showerror('Erro ao ler a pasta de resultado', traceback.format_exc()[-2000:])
             self.pendentes = []
@@ -338,7 +367,7 @@ class App(tk.Tk):
         self._atualizar_stats()
         if not self.pendentes:
             self._img = None
-            self.rv_contador.config(text='Nada para revisar')
+            self.rv_contador.config(text='Amostra concluída' if self._vazias_mode() else 'Nada para revisar')
             self.rv_arquivo.config(text=f'Pasta de resultado: {self.saida.get() or "(escolha na aba 1)"}')
             self.rv_sugestao.config(text='')
             for v in self.marcas.values():
@@ -347,7 +376,8 @@ class App(tk.Tk):
             self._desenhar()
             return
         p = self.pendentes[self.pos]
-        self.rv_contador.config(text=f'Foto {self.pos + 1} de {len(self.pendentes)}')
+        self.rv_contador.config(text=f'{"Vazia" if self._vazias_mode() else "Foto"} {self.pos + 1} '
+                                     f'de {len(self.pendentes)}')
         self.rv_arquivo.config(text=p.arquivo)
         linhas = []
         for d in p.deteccoes:
@@ -356,6 +386,8 @@ class App(tk.Tk):
             elif d.get('categoria_detector'):
                 linhas.append(f'{"pessoa" if d["categoria_detector"] == "person" else "veículo":<16}'
                               f'{float(d["conf_detector"] or 0):.2f}')
+        if p.tipo == revisao.AMOSTRA_VAZIA:
+            linhas = ['nada (foi para vazia/)', '', 'Há algum animal ou pessoa?', 'Se não, confirme "vazia".']
         self.rv_sugestao.config(text='\n'.join(linhas) or '(sem dados no resultados.csv)')
         sugestao = set(p.sugestao())
         for classe, v in self.marcas.items():
@@ -420,6 +452,10 @@ class App(tk.Tk):
             revisao.reverter(self.saida.get(), feito)
         except Exception:
             messagebox.showerror('Erro ao desfazer', traceback.format_exc()[-2000:])
+        if feito.pendente.tipo == revisao.AMOSTRA_VAZIA:
+            if self._vazias_mode():
+                self.pendentes.insert(self.pos, feito.pendente)
+            return self._mostrar()
         self._recarregar()
         for i, p in enumerate(self.pendentes):
             if p.original == feito.pendente.original:
@@ -432,15 +468,28 @@ class App(tk.Tk):
             self._mostrar()
 
     def _atualizar_stats(self):
-        if not self.feitos:
+        saida = self.saida.get().strip()
+        if self._vazias_mode() and saida and Path(saida).is_dir():
+            lista, conferidas = revisao.vazias(saida)
+            com_animal = sum(1 for r in revisao._ler_csv(Path(saida) / revisao.REVISOES)
+                             if r.get('tipo') == revisao.AMOSTRA_VAZIA and r['decisao'] != VAZIA)
+            self.rv_vazias.config(text=f'{len(lista) + com_animal} vazias no total; {len(conferidas)} já '
+                                       f'conferidas, {com_animal} delas com animal ou pessoa.')
+        else:
+            self.rv_vazias.config(text='')
+        feitos = [x for x in self.feitos if x[0].pendente.tipo == self.modo.get()]
+        if not feitos:
             self.rv_stats.config(text='Atalhos: 1-6 marcam, Enter confirma, ← → navegam.')
             return
-        n = len(self.feitos)
-        iguais = sum(1 for _, _, ok in self.feitos if ok)
-        media = sum(s for _, s, _ in self.feitos) / n
-        self.rv_stats.config(text=f'Nesta sessão: {n} revisadas, o modelo acertou {iguais} '
-                                  f'({100 * iguais / n:.0f}%), {media:.1f} s por foto em média.\n'
-                                  'Tudo fica em revisoes.csv.')
+        n = len(feitos)
+        iguais = sum(1 for _, _, ok in feitos if ok)
+        media = sum(s for _, s, _ in feitos) / n
+        if self._vazias_mode():
+            txt = f'Nesta sessão: {n} vazias conferidas, {n - iguais} tinham animal ou pessoa'
+        else:
+            txt = f'Nesta sessão: {n} revisadas, o modelo acertou {iguais} ({100 * iguais / n:.0f}%)'
+        self.rv_stats.config(text=f'{txt}, {media:.1f} s por foto em média'
+                                  '   ·   Tudo fica em revisoes.csv; números para o artigo: scripts/analisar_revisoes.py.')
 
     def _tecla(self, e):
         if self.abas.index('current') != 1 or isinstance(self.focus_get(), (tk.Entry, ttk.Entry, ttk.Spinbox)):

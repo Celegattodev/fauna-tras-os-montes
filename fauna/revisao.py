@@ -9,8 +9,15 @@ Para cada foto pendente, a pessoa escolhe uma ou mais classes (ou 'vazia'). Ao c
 Tudo fica no log_movimentos.csv com o lote original da foto, então `desfazer` (classificar.py --desfazer
 ou o botão da interface) também desfaz as revisões. Cada decisão fica em revisoes.csv: sugestão do modelo,
 decisão humana, se concordaram e quanto tempo levou. É o dado de HITL para o artigo.
+
+Amostra das vazias: perder um animal em vazia/ é o pior erro, e essas fotos não passam pela revisão.
+`amostra_vazias` sorteia fotos de vazia/ ainda não conferidas; se a pessoa achar um animal, a original
+(sem marcação, porque não há caixa) é copiada para a pasta da classe e sai de vazia/ para originais/.
+Em revisoes.csv essas linhas têm tipo = amostra_vazia; scripts/analisar_revisoes.py estima dali a taxa de
+animais perdidos.
 """
 import csv
+import random
 import shutil
 import time
 from dataclasses import dataclass, field
@@ -19,7 +26,8 @@ from pathlib import Path
 from .pipeline import CAMPOS_LOG, LOG, ORIGINAIS, RESULTADOS, REVISAO, VAZIA, _livre, mover
 
 REVISOES = 'revisoes.csv'
-CAMPOS_REVISOES = ['quando', 'lote', 'arquivo', 'sugestao', 'decisao', 'concordou', 'segundos']
+DUVIDOSA, AMOSTRA_VAZIA = 'duvidosa', 'amostra_vazia'
+CAMPOS_REVISOES = ['quando', 'tipo', 'lote', 'arquivo', 'sugestao', 'decisao', 'concordou', 'segundos']
 
 
 @dataclass
@@ -30,9 +38,12 @@ class Pendente:
     original: Path             # original sem marcação em revisao_humana/originais/
     copias: list               # cópias marcadas que a triagem já pôs em pastas de espécie
     deteccoes: list = field(default_factory=list)   # linhas do resultados.csv desta foto
+    tipo: str = DUVIDOSA       # ou AMOSTRA_VAZIA (aí marcada == original, em vazia/)
 
     def sugestao(self):
         """Classes que o modelo viu, da mais para a menos confiante, sem repetir."""
+        if self.tipo == AMOSTRA_VAZIA:
+            return [VAZIA]
         animais = sorted((d for d in self.deteccoes if d.get('categoria_detector') == 'animal' and d.get('classe')),
                          key=lambda d: -float(d['conf_classe'] or 0))
         return list(dict.fromkeys(d['classe'] for d in animais))
@@ -96,6 +107,30 @@ def carregar_pendentes(saida):
     return sorted(pendentes, key=lambda p: (p.lote, p.marcada.name))
 
 
+def vazias(saida):
+    """Todas as fotos que estão em vazia/ (com lote e arquivo de origem) e as já conferidas na amostra."""
+    saida = Path(saida).resolve()
+    arquivo = {(r['lote'], r['original_em']): r['arquivo'] for r in _ler_csv(saida / RESULTADOS)}
+    fotos = {}
+    for o in _ler_csv(saida / LOG):
+        d = Path(o['destino'])
+        # só as que o detector mandou para vazia/ (vindas da entrada), não as que um humano pôs lá
+        if o['operacao'] == 'movido' and d.parent == saida / VAZIA and saida not in Path(o['origem']).parents:
+            fotos[d] = o['lote']
+    lista = [Pendente(lote, arquivo.get((lote, f'{VAZIA}/{d.name}'), d.name), d, d, [], [], AMOSTRA_VAZIA)
+             for d, lote in fotos.items() if d.exists()]
+    conferidas = {(r['lote'], r['arquivo']) for r in _ler_csv(saida / REVISOES) if r.get('tipo') == AMOSTRA_VAZIA}
+    return sorted(lista, key=lambda p: (p.lote, p.marcada.name)), conferidas
+
+
+def amostra_vazias(saida, n, semente=None):
+    """Sorteia até `n` fotos de vazia/ que ainda não foram conferidas. Sortear em várias sessões continua
+    sendo uma amostra aleatória simples (sem reposição) do total de vazias."""
+    lista, conferidas = vazias(saida)
+    resto = [p for p in lista if (p.lote, p.arquivo) not in conferidas]
+    return random.Random(semente).sample(resto, min(n, len(resto)))
+
+
 def aplicar(saida, p, decisao, segundos=None):
     """Executa a decisão humana sobre a foto pendente `p`. Devolve um Feito (para `reverter`)."""
     saida = Path(saida).resolve()
@@ -123,22 +158,30 @@ def aplicar(saida, p, decisao, segundos=None):
     for classe, copia in existentes.items():
         if classe not in decisao:
             apagar(copia)
-    apagar(p.marcada)
-    pasta = VAZIA if decisao == [VAZIA] else ORIGINAIS
-    ops.append(('movido', p.original, mover(p.original, saida / pasta / p.original.name, an)))
+    if p.tipo == DUVIDOSA:
+        apagar(p.marcada)
+        pasta = VAZIA if decisao == [VAZIA] else ORIGINAIS
+        ops.append(('movido', p.original, mover(p.original, saida / pasta / p.original.name, an)))
+    elif decisao != [VAZIA]:   # a vazia tinha animal (ou pessoa): a original sai de vazia/
+        ops.append(('movido', p.original, mover(p.original, saida / ORIGINAIS / p.original.name, an)))
 
     sugestao = p.sugestao()
-    arq = saida / REVISOES
-    novo = not arq.exists()
-    with open(arq, 'a', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, CAMPOS_REVISOES)
-        if novo:
-            w.writeheader()
-        w.writerow(dict(quando=time.strftime('%Y-%m-%d %H:%M:%S'), lote=p.lote, arquivo=p.arquivo,
-                        sugestao=';'.join(sugestao), decisao=';'.join(decisao),
-                        concordou='sim' if set(sugestao) == set(decisao) else 'nao',
-                        segundos='' if segundos is None else round(segundos, 1)))
+    _gravar_revisoes(saida, _ler_csv(saida / REVISOES) + [dict(
+        quando=time.strftime('%Y-%m-%d %H:%M:%S'), tipo=p.tipo, lote=p.lote, arquivo=p.arquivo,
+        sugestao=';'.join(sugestao), decisao=';'.join(decisao),
+        concordou='sim' if set(sugestao) == set(decisao) else 'nao',
+        segundos='' if segundos is None else round(segundos, 1))])
     return Feito(p, decisao, ops)
+
+
+def _gravar_revisoes(saida, linhas):
+    """Regrava o revisoes.csv inteiro (é pequeno); linhas antigas sem 'tipo' são revisões de duvidosas."""
+    tmp = Path(saida) / (REVISOES + '.tmp')
+    with open(tmp, 'w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, CAMPOS_REVISOES, extrasaction='ignore')
+        w.writeheader()
+        w.writerows({**r, 'tipo': r.get('tipo') or DUVIDOSA} for r in linhas)
+    tmp.replace(Path(saida) / REVISOES)
 
 
 def reverter(saida, feito):
@@ -164,7 +207,24 @@ def reverter(saida, feito):
         if linhas[i]['lote'] == feito.pendente.lote and linhas[i]['arquivo'] == feito.pendente.arquivo:
             del linhas[i]
             break
-    with open(saida / REVISOES, 'w', newline='', encoding='utf-8') as f:
-        w = csv.DictWriter(f, CAMPOS_REVISOES)
+    _gravar_revisoes(saida, linhas)
+
+
+def descartar_lote(saida, lote=None):
+    """Depois de `desfazer` um lote: as revisões dele saem de revisoes.csv para revisoes_desfeito_<data>.csv."""
+    saida = Path(saida)
+    linhas = _ler_csv(saida / REVISOES)
+    sai = [r for r in linhas if lote is None or r['lote'] == lote]
+    if not sai:
+        return 0
+    carimbo = time.strftime('%Y-%m-%d_%H%M%S')
+    with open(saida / f'revisoes_desfeito_{carimbo}.csv', 'w', newline='', encoding='utf-8') as f:
+        w = csv.DictWriter(f, CAMPOS_REVISOES, extrasaction='ignore')
         w.writeheader()
-        w.writerows(linhas)
+        w.writerows(sai)
+    fica = [r for r in linhas if r not in sai]
+    if fica:
+        _gravar_revisoes(saida, fica)
+    else:
+        (saida / REVISOES).unlink()
+    return len(sai)
