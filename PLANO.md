@@ -93,9 +93,10 @@ Cuidados:
 - [x] GBIF: javali 300, corço 300, outras espécies 497 (19 espécies; 3 espectrogramas do Xeno-canto descartados)
 - [ ] Conferir as fotos do Arter.dk (Dinamarca, portal de cidadãos): podem não ser de fotoarmadilha
 - [ ] Talvez: LILA `--periodo dia` para javali, corço e vazias (equilibrar dia e noite por classe)
-- [ ] Rodar o notebook 01 (MegaDetector) e conferir os recortes de cada classe (apagar quadros sem o animal ou com outra espécie)
+- [x] Rodar o notebook 01 no PC (MegaDetector compacto, 15/12): 1.759 imagens, ~1.400 recortes, 463 sem animal descartadas
+- [ ] Conferir as fotos com [scripts/conferir.py](scripts/conferir.py) (teste e validação primeiro), rodar o notebook 01 de novo e só então congelar o teste
 - [ ] **Separar e congelar o teste**: câmeras inteiras (coluna `local`) que nunca entram no treino, incluindo câmeras de Peneda-Gerês
-- [ ] Mudar a divisão do notebook 01 para fontes de fotoarmadilha (`gbif`, `lila`): agrupar por **câmera** (`local`), não só por duplicata
+- [x] Divisão por **câmera** no notebook 01 ([fauna/divisao.py](fauna/divisao.py)), equilibrada por espécie + origem: Peneda-Gerês 203/39/37
 - [x] `gerar_manifesto.py` e atualizar a tabela de dados do README (refazer depois da conferência)
 - [ ] **Decisão em ~20/12** (depois da conferência; antes dela há 372 de lobo): se houver menos de 100 fotos de lobo de fotoarmadilha, manter o lobo com a limitação declarada no artigo e um limiar mais alto para ele
 

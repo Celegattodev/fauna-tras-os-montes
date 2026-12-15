@@ -18,14 +18,18 @@ Espécies-alvo: **lobo-ibérico, javali e corço**. Saídas possíveis: `lobo`, 
 | [02_treino_classificador](notebooks/02_treino_classificador.ipynb) | Treina os classificadores num **run novo**, avalia em `val`, `test` e `test_camtrap`, escolhe o limiar **na validação** e grava uma linha no registro. | sim (ou CPU, ~10-20 min por modelo) |
 | [03_pipeline_hitl](notebooks/03_pipeline_hitl.ipynb) | Pipeline completo em imagens inteiras, com o run mais recente (ou o de `pipeline.run`), métricas separadas por teste público e fotos reais. | não |
 
-4. **No PC, sem Colab** (por enquanto, o notebook 01): o MegaDetector precisa de Python 3.12, porque o `onnxruntime` ainda não tem versão para o 3.15. Uma vez só:
+4. **Conferência visual** (no PC): [scripts/conferir.py](scripts/conferir.py) abre uma janela com cada foto que gerou recortes, com as caixas do MegaDetector, e você decide pelo teclado: Enter certa, X descartar, V várias espécies, 1–5 outra classe, ← desfazer. As fotos são **movidas** (com a sua linha do `atribuicoes.csv`), nunca apagadas, e as decisões ficam em `conferencia.csv` no Drive (retomável). Depois, rode o notebook 01 de novo.
+   ```
+   .venv-md\Scripts\python scripts/conferir.py --split test val
+   ```
+5. **No PC, sem Colab** (por enquanto, o notebook 01): o MegaDetector precisa de Python 3.12, porque o `onnxruntime` ainda não tem versão para o 3.15. Uma vez só:
    ```
    py -3.12 -m venv .venv-md
    .venv-md\Scripts\python -m pip install sparrow-engine imagehash pyyaml pandas tqdm matplotlib ipykernel nbconvert
    .venv-md\Scripts\python -m ipykernel install --user --name fauna-md --display-name "Python 3.12 (.venv-md, MegaDetector)"
    ```
    No VS Code, escolha o kernel *Python 3.12 (.venv-md, MegaDetector)*. Fora do Colab, os dados vêm de `drive.base_local` (`G:/My Drive/fotoarmadilhas`), e os modelos do MegaDetector, de `modelos/` no Drive. Na CPU, o `MDV6-yolov10-c` leva ~0,2 s por foto e o `-e` ~8 s (teste de 15/12/2026). Cada modelo tem o seu `progresso_<modelo>.jsonl`.
-5. **Ferramenta de triagem** ([classificar.py](classificar.py), lógica em [fauna/pipeline.py](fauna/pipeline.py)): roda no PC, no `.venv-md`. Cada foto da entrada é **movida** para `vazia/`, `outros/`, `lobo/`, `javali/`, `corco/`, `outras_especies/` ou `revisao_humana/` (estrutura e regras no [PLANO.md](PLANO.md), seções 2 e 3). Teste sempre sobre uma cópia das fotos.
+6. **Ferramenta de triagem** ([classificar.py](classificar.py), lógica em [fauna/pipeline.py](fauna/pipeline.py)): roda no PC, no `.venv-md`. Cada foto da entrada é **movida** para `vazia/`, `outros/`, `lobo/`, `javali/`, `corco/`, `outras_especies/` ou `revisao_humana/` (estrutura e regras no [PLANO.md](PLANO.md), seções 2 e 3). Teste sempre sobre uma cópia das fotos.
    ```
    .venv-md\Scripts\python classificar.py --entrada FOTOS --saida RESULTADO --simular   # só o CSV
    .venv-md\Scripts\python classificar.py --entrada FOTOS --saida RESULTADO             # move as fotos
@@ -33,7 +37,9 @@ Espécies-alvo: **lobo-ibérico, javali e corço**. Saídas possíveis: `lobo`, 
    ```
    Usa o run de `pipeline.run` e o `limiar.txt` dele (`--limiar` e `pipeline.limiar_por_classe` mudam isso). O classificador é o `weights/best.onnx` do run, que roda sem torch. Para criá-lo depois de um treino novo, rode uma vez `classificar.py --exportar-onnx`, o que precisa de `pip install ultralytics` (com torch CPU) no mesmo ambiente.
    **Interface gráfica** ([gui.py](gui.py)): dois cliques em `Triagem.bat`. A aba *Classificar* faz o mesmo que o comando acima, com botões de parar e desfazer. A aba *Revisão humana* mostra as fotos de `revisao_humana/` com a sugestão do modelo: teclas 1 a 6 marcam a classe e Enter confirma. Cada decisão vai para `revisoes.csv` (sugestão, decisão, se concordaram, segundos), e o "desfazer" do lote também desfaz as revisões. Lógica em [fauna/revisao.py](fauna/revisao.py).
-6. **Experimentos** ficam à parte, em [notebooks/experimentos/](notebooks/experimentos/). Cada um responde a uma pergunta, é autossuficiente e compara com o run de referência:
+   Na mesma aba, **Amostra das vazias** sorteia fotos de `vazia/` ainda não conferidas, para medir quantos animais o detector perdeu (o pior erro). Se houver animal, a foto sai de `vazia/` e vai para a pasta da classe.
+   Os números para o artigo saem de `.venv-md\Scripts\python scripts\analisar_revisoes.py RESULTADO [--markdown resumo.md]`: fração decidida sem humano, acerto do modelo nas duvidosas (sugestão × decisão), tempo por foto, economia de esforço estimada e taxa de animais perdidos em `vazia/` com IC95% (Wilson).
+7. **Experimentos** ficam à parte, em [notebooks/experimentos/](notebooks/experimentos/). Cada um responde a uma pergunta, é autossuficiente e compara com o run de referência:
 
 | Experimento | Pergunta | Resultado |
 |---|---|---|
@@ -100,6 +106,7 @@ Contagens de 15/12/2026, **antes da conferência visual** das fotos do GBIF e da
 ## Decisões de método
 
 - **Divisão sem vazamento**: duplicatas e imagens quase iguais (nome original do Roboflow + hash perceptual) ficam no mesmo grupo, e um grupo nunca é dividido entre splits. As pastas train/valid/test do Roboflow são ignoradas.
+- **Divisão por câmera** (desde 15/12/2026, [fauna/divisao.py](fauna/divisao.py)): todas as fotos de uma câmera ficam no mesmo split, para o modelo não acertar pelo cenário. A câmera vem do `atribuicoes.csv` (GBIF: `locationID`, e no Peneda-Gerês o sítio, juntando os anos; LILA: `location_id`; iNaturalist: o observador). A divisão busca 70/15/15 em cada **espécie + origem**, assim o Peneda-Gerês também tem câmeras no teste. Na primeira execução: 876 câmeras, nenhuma em mais de um split.
 - **Dois testes**: `test` vem dos datasets públicos (mesmo domínio do treino); `test_camtrap` são fotoarmadilhas reais e nunca entram no treino. O segundo é o que mede se o sistema serve.
 - **Limiar escolhido na validação** e só medido no teste. (No run `2026-12-03_base` o limiar 0,99 foi escolhido no teste; corrigido a partir dos runs seguintes.)
 - **Lobo segue a mesma regra das outras espécies** (`pipeline.sempre_revisar: []`, desde 15/12/2026): com confiança acima do limiar, vai direto para `lobo/`. Antes ia sempre para revisão humana, porque o modelo errava "lobo" com confiança alta em fotos noturnas; um limiar mais alto só para o lobo (`pipeline.limiar_por_classe`) continua possível.

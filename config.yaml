@@ -29,6 +29,7 @@ deteccao:                      # MegaDetector V6 via sparrow-engine
 divisao:
   proporcoes: [0.70, 0.15, 0.15]   # treino / validação / teste, por grupo de imagens quase iguais
   phash_max_dist: 6                # distância de Hamming (0-64) para considerar duas imagens quase iguais
+  agrupar_por_camera: true        # todas as fotos de uma câmera no mesmo split (fauna/divisao.py)
   prefixo_teste_real: camtrap      # fontes que começam assim vão sempre para test_camtrap
 
 classificador:

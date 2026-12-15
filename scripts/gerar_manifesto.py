@@ -19,6 +19,8 @@ MOTIVOS = {
     'excedente_reducao_50': 'redução para 50 imagens por espécie (prazo); pode voltar',
     'lila_vazias_com_animal': 'rotulada "empty" no LILA, mas tem um animal visível',
     'gbif_xenocanto_espectrogramas': 'GBIF/Xeno-canto: espectrograma de som de ave, não é foto',
+    'conferencia_descartadas': 'conferência visual: sem o animal, irreconhecível ou não é foto',
+    'conferencia_varias_especies': 'conferência visual: várias espécies na mesma foto',
 }
 CLASSE_DESCARTE = {'corco_veados_genericos_roboflow': 'corco', 'lobo_roboflow_misturado': 'lobo',
                    'lila_vazias_com_animal': 'vazia'}
