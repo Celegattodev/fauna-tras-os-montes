@@ -14,11 +14,18 @@ Espécies-alvo: **lobo-ibérico, javali e corço**. Saídas possíveis: `lobo`, 
 
 | Notebook | O que faz | GPU |
 |---|---|---|
-| [01_megadetector_recortes](notebooks/01_megadetector_recortes.ipynb) | MegaDetector em todas as imagens (retomável; só processa as novas), remoção de duplicatas, divisão 70/15/15 sem vazamento, recortes por animal. | não |
+| [01_megadetector_recortes](notebooks/01_megadetector_recortes.ipynb) | MegaDetector em todas as imagens (retomável; só processa as novas; roda no Colab ou no PC), remoção de duplicatas, divisão 70/15/15 sem vazamento, recortes por animal. | não |
 | [02_treino_classificador](notebooks/02_treino_classificador.ipynb) | Treina os classificadores num **run novo**, avalia em `val`, `test` e `test_camtrap`, escolhe o limiar **na validação** e grava uma linha no registro. | sim (ou CPU, ~10-20 min por modelo) |
 | [03_pipeline_hitl](notebooks/03_pipeline_hitl.ipynb) | Pipeline completo em imagens inteiras, com o run mais recente (ou o de `pipeline.run`), métricas separadas por teste público e fotos reais. | não |
 
-4. **Experimentos** ficam à parte, em [notebooks/experimentos/](notebooks/experimentos/). Cada um responde a uma pergunta, é autossuficiente e compara com o run de referência:
+4. **No PC, sem Colab** (por enquanto, o notebook 01): o MegaDetector precisa de Python 3.12, porque o `onnxruntime` ainda não tem versão para o 3.15. Uma vez só:
+   ```
+   py -3.12 -m venv .venv-md
+   .venv-md\Scripts\python -m pip install sparrow-engine imagehash pyyaml pandas tqdm matplotlib ipykernel nbconvert
+   .venv-md\Scripts\python -m ipykernel install --user --name fauna-md --display-name "Python 3.12 (.venv-md, MegaDetector)"
+   ```
+   No VS Code, escolha o kernel *Python 3.12 (.venv-md, MegaDetector)*. Fora do Colab, os dados vêm de `drive.base_local` (`G:/My Drive/fotoarmadilhas`), e os modelos do MegaDetector, de `modelos/` no Drive. Na CPU, o `MDV6-yolov10-c` leva ~0,2 s por foto e o `-e` ~8 s (teste de 15/12/2026). Cada modelo tem o seu `progresso_<modelo>.jsonl`.
+5. **Experimentos** ficam à parte, em [notebooks/experimentos/](notebooks/experimentos/). Cada um responde a uma pergunta, é autossuficiente e compara com o run de referência:
 
 | Experimento | Pergunta | Resultado |
 |---|---|---|

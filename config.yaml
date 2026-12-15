@@ -3,6 +3,7 @@
 
 drive:
   base: /content/drive/MyDrive/fotoarmadilhas
+  base_local: G:/My Drive/fotoarmadilhas   # fora do Colab (Google Drive para computador)
   pastas:
     imagens: imagens_brutas          # entrada: <classe>/<fonte>/*.jpg
     etapa1: saida_etapa1             # notebook 01: deteções, divisão, recortes
@@ -14,7 +15,7 @@ classes:
   sem_recorte: [outros, vazia]                       # só testam o pipeline, não viram recortes
 
 deteccao:                      # MegaDetector V6 via sparrow-engine
-  modelo: MDV6-yolov10-e       # 'MDV6-yolov10-c' é menor e mais rápido
+  modelo: MDV6-yolov10-c       # compacto: ~0,2 s/foto na CPU do PC; o '-e' leva ~8 s/foto (teste de 15/12/2026)
   usar_gpu: false              # a versão GPU exige CUDA 12; o Colab vem com CUDA 13
   conf_desenho: 0.20           # caixas guardadas e desenhadas
   conf_recorte: 0.50           # só deteções confiáveis viram exemplos de treino
