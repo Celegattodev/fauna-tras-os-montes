@@ -39,12 +39,9 @@ Para o artigo: a ferramenta tem de funcionar para **lobo, javali e corço**, e a
 | Original sem marcação | Vai para uma pasta de arquivo, **exceto** as que forem para revisão humana |
 | Arquivos | **Movidos** (não copiados) para as pastas de destino |
 | Onde roda | No PC, sem Colab se possível. Lotes de até ~1000 fotos |
-
-### Regras propostas que faltam confirmar
-
-- [ ] **Revisão humana**: a foto marcada e a original ficam em `revisao_humana/` até alguém decidir; depois da decisão, a marcada vai para a pasta da classe e a original para o arquivo.
-- [ ] **Vários animais na mesma foto**: cada animal é classificado; a foto vai para a pasta de cada espécie decidida com confiança e, se algum animal ficar abaixo do limiar, **também** para `revisao_humana/`.
-- [ ] **Vazia**: a foto vai para `vazia/` sem marcação (não há bbox para desenhar).
+| Revisão humana | A foto marcada e a original ficam em `revisao_humana/` até alguém decidir; depois da decisão, a marcada vai para a pasta da classe e a original para `originais/` |
+| Vários animais na mesma foto | Cada animal é classificado; a foto vai para a pasta de cada espécie decidida com confiança e, se algum animal ficar abaixo do limiar, **também** para `revisao_humana/` |
+| Vazia | A foto vai para `vazia/` sem marcação (não há bbox para desenhar) |
 
 ## 3. Estrutura de saída da ferramenta
 

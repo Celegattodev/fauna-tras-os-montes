@@ -43,4 +43,4 @@ classificador:
 pipeline:
   run: ultimo             # pasta em runs_etapa2 a usar, ou "ultimo" (o treino mais recente)
   modelo: yolo26s-cls     # subpasta do run com weights/best.pt
-  sempre_revisar: [lobo]  # espécies que sempre vão para revisão humana, qualquer que seja a confiança
+  sempre_revisar: []  # espécies que sempre vão para revisão humana, qualquer que seja a confiança

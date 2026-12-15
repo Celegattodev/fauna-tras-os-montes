@@ -94,5 +94,5 @@ Contagens de 15/12/2026, **antes da conferência visual** das fotos do GBIF e da
 - **Divisão sem vazamento**: duplicatas e imagens quase iguais (nome original do Roboflow + hash perceptual) ficam no mesmo grupo, e um grupo nunca é dividido entre splits. As pastas train/valid/test do Roboflow são ignoradas.
 - **Dois testes**: `test` vem dos datasets públicos (mesmo domínio do treino); `test_camtrap` são fotoarmadilhas reais e nunca entram no treino. O segundo é o que mede se o sistema serve.
 - **Limiar escolhido na validação** e só medido no teste. (No run `2026-12-03_base` o limiar 0,99 foi escolhido no teste; corrigido a partir dos runs seguintes.)
-- **Lobo sempre vai para revisão humana** (`pipeline.sempre_revisar`): é raro, um falso registro custa caro, e o modelo já errou "lobo" com confiança alta em fotos noturnas.
+- **Lobo segue a mesma regra das outras espécies** (`pipeline.sempre_revisar: []`, desde 15/12/2026): com confiança acima do limiar, vai direto para `lobo/`. Antes ia sempre para revisão humana, porque o modelo errava "lobo" com confiança alta em fotos noturnas; um limiar mais alto só para o lobo (`pipeline.limiar_por_classe`) continua possível.
 - **Rótulo pela pasta**: cada recorte herda a classe da pasta da imagem. Imagens com vários animais precisam de conferência visual (notebook 01, seção 8).
