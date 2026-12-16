@@ -295,6 +295,8 @@ class Triagem:
         entrada, saida = Path(entrada).resolve(), Path(saida).resolve()
         if entrada == saida:
             raise ValueError('A pasta de saída tem de ser diferente da de entrada.')
+        if saida in entrada.parents:   # senão listar_entrada ignora todas as fotos (estariam "dentro" da saída)
+            raise ValueError('A pasta de saída não pode conter a de entrada: escolha uma pasta separada.')
         saida.mkdir(parents=True, exist_ok=True)
         lote = time.strftime('%Y-%m-%d_%H%M%S')
         fotos = listar_entrada(entrada, saida)
