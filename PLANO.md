@@ -91,7 +91,6 @@ Cuidados:
 - [x] Script do LILA com `--periodo dia|noite|todos`, mais espécies em `outras_especies` e modo cumulativo
 - [x] **Lobo**: GBIF 145 (139 Peneda-Gerês) + LILA 150 (Idaho e WSU Lynx, dia e noite), além das 27 noturnas que já existiam
 - [x] GBIF: javali 300, corço 300, outras espécies 497 (19 espécies; 3 espectrogramas do Xeno-canto descartados)
-- [ ] Conferir as fotos do Arter.dk (Dinamarca, portal de cidadãos): podem não ser de fotoarmadilha
 - [ ] Talvez: LILA `--periodo dia` para javali, corço e vazias (equilibrar dia e noite por classe)
 - [x] Rodar o notebook 01 no PC (MegaDetector compacto, 15/12): 1.759 imagens, ~1.400 recortes, 463 sem animal descartadas
 - [x] Conferir as fotos com [scripts/conferir.py](scripts/conferir.py) (teste e validação primeiro), rodar o notebook 01 de novo e só então congelar o teste
@@ -115,7 +114,7 @@ Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só
 - [ ] Comparação para o artigo: **só dados públicos antigos** vs **com fotoarmadilha** (mostra o efeito do domínio)
 
 ### Fase 4: Regras de decisão e limiares (semana 2)
-- [ ] `pipeline.sempre_revisar: []` no `config.yaml` (lobo passa a ir direto)
+- [x] `pipeline.sempre_revisar: []` no `config.yaml` (lobo passa a ir direto)
 - [ ] Limiar escolhido na validação, global ou por classe (talvez mais alto para o lobo), com o critério `alvo_acuracia`
 - [ ] Medir no teste a taxa de automação e a precisão das decisões automáticas
 
@@ -138,8 +137,8 @@ Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só
 - [ ] Começar a escrever os **Métodos** do artigo
 
 ### Fase 6: Interface e ciclo de revisão (semana 4)
-- [ ] **Tela de revisão** (prioridade, é onde a pessoa não técnica mais precisa de ajuda): mostra cada foto de `revisao_humana/` com a bbox e botões Lobo / Javali / Corço / Outras / Vazia. O clique move a foto e grava o rótulo em `revisoes.csv`
-- [ ] **Tela principal**: escolher a pasta, botão "Classificar", barra de progresso e resumo no fim
+- [x] **Tela de revisão** (prioridade, é onde a pessoa não técnica mais precisa de ajuda): mostra cada foto de `revisao_humana/` com a bbox e botões Lobo / Javali / Corço / Outras / Vazia. O clique move a foto e grava o rótulo em `revisoes.csv`
+- [x] **Tela principal**: escolher a pasta, botão "Classificar", barra de progresso e resumo no fim
 - [ ] Tecnologia: Gradio (abre no navegador) ou Tkinter (janela nativa). Evitar `.exe` com PyInstaller: com PyTorch fica pesado e frágil
 - [ ] As revisões (`revisoes.csv`) viram dados de treino na próxima rodada (**aprendizado ativo**; vale uma frase no artigo como trabalho futuro ou resultado)
 

@@ -22,6 +22,7 @@ Espécies-alvo: **lobo-ibérico, javali e corço**. Saídas possíveis: `lobo`, 
    ```
    .venv-md\Scripts\python scripts/conferir.py --split test val
    ```
+   **Avaliação do detector** (escolha de `deteccao.conf_pipeline`): [scripts/avaliar_detector.py](scripts/avaliar_detector.py) mede, só em fontes de fotoarmadilha, o recall de animais e os falsos positivos em vazias para cada limiar (escolhido em treino + validação, medido no teste, IC95% de Wilson) e compara os modelos `-c` e `-e`, a partir das detecções já gravadas pelo notebook 01. O gabarito "há animal visível?" vem de [fauna/gabarito.py](fauna/gabarito.py); as fotos que nunca geraram recorte (ninguém as viu) se conferem em [scripts/gabarito_detector.py](scripts/gabarito_detector.py) (A tem animal, V não tem, I incerto; não move nada, grava `gabarito_detector.csv`).
 5. **No PC, sem Colab** (por enquanto, o notebook 01): o MegaDetector precisa de Python 3.12, porque o `onnxruntime` ainda não tem versão para o 3.15. Uma vez só:
    ```
    py -3.12 -m venv .venv-md
