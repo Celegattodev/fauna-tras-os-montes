@@ -22,3 +22,6 @@ apresentacao/
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Rascunhos do artigo (fica só local até a submissão)
+artigo/
