@@ -98,7 +98,9 @@ Cuidados:
 - [x] **Separar e congelar o teste**: câmeras inteiras (coluna `local`) que nunca entram no treino, incluindo câmeras de Peneda-Gerês (congelado em 16/12: `divisao_congelada.csv`, teste com 226 imagens)
 - [x] Divisão por **câmera** no notebook 01 ([fauna/divisao.py](fauna/divisao.py)), equilibrada por espécie + origem: Peneda-Gerês 203/39/37
 - [x] `gerar_manifesto.py` e atualizar a tabela de dados do README (refazer depois da conferência)
-- [ ] **Decisão em ~20/12** (depois da conferência; antes dela há 372 de lobo): se houver menos de 100 fotos de lobo de fotoarmadilha, manter o lobo com a limitação declarada no artigo e um limiar mais alto para ele
+- [x] **Decisão em ~20/12** (depois da conferência; antes dela há 372 de lobo): se houver menos de 100 fotos de lobo de fotoarmadilha, manter o lobo com a limitação declarada no artigo e um limiar mais alto para ele
+  - **Decidido em 16/12: o lobo fica como as outras espécies** (sem limiar próprio a priori). Depois da conferência (322 ok, 33 descartadas) e do notebook 01, há **296 fotos de lobo de fotoarmadilha com recorte** (206 treino / 45 validação / 45 teste): GBIF 73 (Peneda-Gerês), LILA 199, LILA noturnas 24. Mais 37 do iNaturalist.
+  - Limitações a declarar no artigo: só **73 são de lobo-ibérico** em fotoarmadilha (6 câmeras do Peneda-Gerês no teste); o resto é lobo-cinzento dos EUA. O teste de lobo (45 fotos) fica **abaixo do mínimo de 50** por espécie, assim como javali (33 + 13 reais) e corço (38) de fotoarmadilha: reportar IC95%. Um limiar mais alto para o lobo só se a validação mostrar que ele precisa (Fase 4).
 
 Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só confirmo a espécie. O CVAT só vale a pena para fotos com duas espécies.
 
