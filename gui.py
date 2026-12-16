@@ -4,7 +4,8 @@
 
 Aba "Classificar": escolhe a pasta de fotos e a de saída e roda o mesmo processo do classificar.py,
 com barra de progresso, botão de parar (retomável) e botão de desfazer o último lote.
-Aba "Revisão": mostra as fotos de revisao_humana/ e a pessoa confirma a classe (teclas 1-6, Enter).
+Aba "Revisão": mostra as fotos de revisao_humana/ e a pessoa confirma a classe (teclas 1-6, Enter)
+e pode apontar problemas na caixa do detector (D, C, F).
 Também sorteia uma amostra de vazia/ para conferir se o detector perdeu algum animal.
 As decisões vão para revisoes.csv (ver fauna/revisao.py; números para o artigo: scripts/analisar_revisoes.py).
 """
@@ -312,12 +313,27 @@ class App(tk.Tk):
         self.rv_sugestao.pack(anchor='w', pady=(0, 12))
 
         ttk.Label(lado, text='O que há na foto? (marque uma ou mais)').pack(anchor='w')
+        grade = ttk.Frame(lado)   # duas colunas, para caber em telas baixas
+        grade.pack(anchor='w', fill='x')
         self.marcas = {}
+        metade = (len(self.classes) + 1) // 2
         for k, classe in enumerate(self.classes, 1):
             v = tk.BooleanVar()
-            ttk.Checkbutton(lado, text=f'{k}   {nome(classe)}', variable=v,
-                            command=lambda c=classe: self._ao_marcar(c)).pack(anchor='w', pady=2)
+            ttk.Checkbutton(grade, text=f'{k}   {nome(classe)}', variable=v,
+                            command=lambda c=classe: self._ao_marcar(c)).grid(
+                row=(k - 1) % metade, column=(k - 1) // metade, sticky='w', pady=2, padx=(0, 18))
             self.marcas[classe] = v
+
+        # problemas na caixa do detector: só registrados em revisoes.csv (análise de erros para o artigo)
+        self.quadro_caixa = ttk.LabelFrame(lado, text='Problema na caixa? (opcional)', padding=(6, 2))
+        self.quadro_caixa.pack(fill='x', pady=(10, 0))
+        self.problemas, self._botoes_caixa = {}, []
+        for tecla, (codigo, texto) in zip('DCF', revisao.PROBLEMAS_CAIXA.items()):
+            v = tk.BooleanVar()
+            b = ttk.Checkbutton(self.quadro_caixa, text=f'{tecla}   {texto}', variable=v)
+            b.pack(anchor='w')
+            self.problemas[codigo] = (tecla.lower(), v)
+            self._botoes_caixa.append(b)
 
         self.bt_confirmar = ttk.Button(lado, text='✔  Confirmar   (Enter)', command=self._confirmar)
         self.bt_confirmar.pack(fill='x', pady=(14, 4))
@@ -393,6 +409,10 @@ class App(tk.Tk):
         for classe, v in self.marcas.items():
             v.set(classe in sugestao)
         self.bt_confirmar.config(state='normal')
+        for _, v in self.problemas.values():
+            v.set(False)
+        for b in self._botoes_caixa:   # nas vazias não há caixa para avaliar
+            b.config(state='disabled' if p.tipo == revisao.AMOSTRA_VAZIA else 'normal')
         self._carregar_imagem()
         self._mostrada_em = time.time()
 
@@ -435,7 +455,9 @@ class App(tk.Tk):
             return messagebox.showwarning('Nada marcado', 'Marque pelo menos uma opção (ou "vazia").')
         p = self.pendentes[self.pos]
         try:
-            self.feitos.append((revisao.aplicar(self.saida.get(), p, decisao, time.time() - self._mostrada_em),
+            problemas = [c for c, (_, v) in self.problemas.items() if v.get()] if p.tipo == revisao.DUVIDOSA else []
+            self.feitos.append((revisao.aplicar(self.saida.get(), p, decisao, time.time() - self._mostrada_em,
+                                                problemas),
                                 time.time() - self._mostrada_em, set(decisao) == set(p.sugestao())))
         except Exception:
             messagebox.showerror('Erro ao mover a foto', traceback.format_exc()[-2000:])
@@ -479,7 +501,8 @@ class App(tk.Tk):
             self.rv_vazias.config(text='')
         feitos = [x for x in self.feitos if x[0].pendente.tipo == self.modo.get()]
         if not feitos:
-            self.rv_stats.config(text='Atalhos: 1-6 marcam, Enter confirma, ← → navegam.')
+            self.rv_stats.config(text='Atalhos: 1-6 marcam a classe, D C F o problema na caixa, Enter confirma, '
+                                      '← → navegam, O tira as caixas.')
             return
         n = len(feitos)
         iguais = sum(1 for _, _, ok in feitos if ok)
@@ -504,6 +527,10 @@ class App(tk.Tk):
             self._ir(+1)
         elif e.keysym == 'Left':
             self._ir(-1)
+        elif e.keysym.lower() in {t for t, _ in self.problemas.values()} and not e.state & 0x4 \
+                and not self._vazias_mode():
+            _, v = next(x for x in self.problemas.values() if x[0] == e.keysym.lower())
+            v.set(not v.get())
         elif e.keysym.lower() == 'o':
             self.ver_original.set(not self.ver_original.get())
             self._carregar_imagem()

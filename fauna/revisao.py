@@ -27,7 +27,12 @@ from .pipeline import CAMPOS_LOG, LOG, ORIGINAIS, RESULTADOS, REVISAO, VAZIA, _l
 
 REVISOES = 'revisoes.csv'
 DUVIDOSA, AMOSTRA_VAZIA = 'duvidosa', 'amostra_vazia'
-CAMPOS_REVISOES = ['quando', 'tipo', 'lote', 'arquivo', 'sugestao', 'decisao', 'concordou', 'segundos']
+CAMPOS_REVISOES = ['quando', 'tipo', 'lote', 'arquivo', 'sugestao', 'decisao', 'concordou', 'segundos',
+                   'problema_caixa']
+# problemas nas caixas do MegaDetector que a pessoa pode apontar na revisão das duvidosas (código: descrição)
+PROBLEMAS_CAIXA = {'duplicada': 'caixa duplicada (um animal, várias caixas)',
+                   'cortada': 'caixa cortando o animal ou mal posicionada',
+                   'sem_caixa': 'animal sem caixa'}
 
 
 @dataclass
@@ -131,14 +136,18 @@ def amostra_vazias(saida, n, semente=None):
     return random.Random(semente).sample(resto, min(n, len(resto)))
 
 
-def aplicar(saida, p, decisao, segundos=None):
-    """Executa a decisão humana sobre a foto pendente `p`. Devolve um Feito (para `reverter`)."""
+def aplicar(saida, p, decisao, segundos=None, problemas=()):
+    """Executa a decisão humana sobre a foto pendente `p`. `problemas`: códigos de PROBLEMAS_CAIXA que a pessoa
+    marcou (só registrados, não mudam nada nos arquivos). Devolve um Feito (para `reverter`)."""
     saida = Path(saida).resolve()
     decisao = list(dict.fromkeys(decisao))
     if not decisao:
         raise ValueError('Escolha pelo menos uma classe.')
     if VAZIA in decisao and len(decisao) > 1:
         raise ValueError('"vazia" não combina com outras classes.')
+    desconhecidos = set(problemas) - set(PROBLEMAS_CAIXA)
+    if desconhecidos:
+        raise ValueError(f'Problema de caixa desconhecido: {desconhecidos}')
     an, ops = _Anotador(saida, p.lote), []
 
     def apagar(caminho):
@@ -170,7 +179,8 @@ def aplicar(saida, p, decisao, segundos=None):
         quando=time.strftime('%Y-%m-%d %H:%M:%S'), tipo=p.tipo, lote=p.lote, arquivo=p.arquivo,
         sugestao=';'.join(sugestao), decisao=';'.join(decisao),
         concordou='sim' if set(sugestao) == set(decisao) else 'nao',
-        segundos='' if segundos is None else round(segundos, 1))])
+        segundos='' if segundos is None else round(segundos, 1),
+        problema_caixa=';'.join(c for c in PROBLEMAS_CAIXA if c in problemas))])
     return Feito(p, decisao, ops)
 
 

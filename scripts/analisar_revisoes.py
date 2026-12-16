@@ -6,6 +6,7 @@ Lê resultados.csv (o que a triagem decidiu) e revisoes.csv (o que a pessoa deci
   3. Esforço: tempo de revisar só as duvidosas x tempo estimado de olhar todas as fotos.
   4. Vazias: animais perdidos pelo detector na amostra de vazia/, com intervalo de confiança de 95% (Wilson)
      e a estimativa para o total de vazias.
+  5. Problemas na caixa do detector apontados na revisão das duvidosas, e o acerto do modelo com e sem eles.
 
     python scripts/analisar_revisoes.py RESULTADO [RESULTADO2 ...] [--markdown resumo.md]
 
@@ -20,7 +21,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fauna.pipeline import RESULTADOS, REVISAO, VAZIA  # noqa: E402
-from fauna.revisao import AMOSTRA_VAZIA, DUVIDOSA, REVISOES, _ler_csv, carregar_pendentes, vazias  # noqa: E402
+from fauna.revisao import (AMOSTRA_VAZIA, DUVIDOSA, PROBLEMAS_CAIXA, REVISOES, _ler_csv,  # noqa: E402
+                           carregar_pendentes, vazias)
 
 
 def wilson(k, n, z=1.96):
@@ -137,6 +139,22 @@ def main():
         out += ['']
     else:
         out += [f'Nenhuma vazia conferida ainda ({n_vazias} em vazia/). Use "Amostra das vazias" na interface.', '']
+
+    # 5. problemas na caixa (só nas duvidosas: as decididas sozinhas não passam por ninguém)
+    out += ['## 5. Problemas na caixa do detector (fotos duvidosas)', '']
+    if dv:
+        com = [r for r in dv if r.get('problema_caixa')]
+        sem = [r for r in dv if not r.get('problema_caixa')]
+        cont = Counter(c for r in com for c in r['problema_caixa'].split(';'))
+        out += [f'{len(com)} de {len(dv)} duvidosas revisadas ({pct(len(com), len(dv))}) tinham algum problema na caixa. '
+                'Uma foto pode ter mais de um problema. A taxa vale só para as duvidosas, não para todas as fotos.', '',
+                tabela(['problema', 'fotos', '% das duvidosas'],
+                       [(desc, cont[c], pct(cont[c], len(dv))) for c, desc in PROBLEMAS_CAIXA.items()]), '',
+                tabela(['caixa', 'fotos', 'modelo acertou'],
+                       [(rot, len(rs), pct(sum(1 for r in rs if r['concordou'] == 'sim'), len(rs)))
+                        for rot, rs in (('com problema', com), ('sem problema', sem))]), '']
+    else:
+        out += ['Nenhuma duvidosa revisada ainda.', '']
 
     texto = '\n'.join(out)
     print(texto)
