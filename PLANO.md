@@ -120,7 +120,7 @@ Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só
 
 ### Fase 5: Ferramenta final (semana 3)
 - [x] `fauna/pipeline.py` com a lógica da ferramenta (detector, classificador, regras, desenho, arquivos, log, desfazer), para o script, a interface e o notebook usarem o mesmo código
-- [ ] Notebook 03 passar a usar `fauna/pipeline.py` (hoje ainda tem a lógica própria, com as regras antigas)
+- [x] Notebook 03 passar a usar `fauna/pipeline.py` (16/12: mesmas regras, limiares e desenho de `classificar.py`; não move nada; métricas novas: cópias automáticas erradas, animais perdidos em `vazia`, vazias que vão para revisão)
 - [x] `classificar.py --entrada PASTA --saida PASTA`, com a estrutura da seção 3 (testado em 15/12 com 26 fotos copiadas):
   - bbox desenhada na imagem inteira (verde = decidida, amarelo = vai para revisão, vermelho = pessoa/veículo)
   - original para `originais/` (exceto revisão, que guarda a original em `revisao_humana/originais/`)
@@ -133,7 +133,7 @@ Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só
 - [x] Classificador em ONNX (`python classificar.py --exportar-onnx`): roda só com onnxruntime, sem torch, com as mesmas probabilidades do `best.pt` (diferença 0,0 em 25 recortes)
 - [ ] Medir o tempo de um lote de 1000 fotos (no teste de 26 fotos: ~0,3 s/foto na CPU, MegaDetector `-c` + classificador ONNX)
 - [ ] Testar sempre sobre uma **cópia** das fotos até confiar no `--desfazer`
-- [ ] Instalação simples: `requirements` da ferramenta e um `.bat` que abre tudo com dois cliques
+- [x] Instalação simples: [requirements-ferramenta.txt](requirements-ferramenta.txt) (testado num ambiente novo em 16/12) e `Triagem.bat`, que abre a interface com dois cliques
 - [ ] Começar a escrever os **Métodos** do artigo
 
 ### Fase 6: Interface e ciclo de revisão (semana 4)

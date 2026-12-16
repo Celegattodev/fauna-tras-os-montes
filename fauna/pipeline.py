@@ -1,6 +1,6 @@
 """Ferramenta de triagem: MegaDetector -> classificador -> regras -> pastas de saída.
 
-Usado por classificar.py (linha de comando) e, mais tarde, pela interface e pelo notebook 03.
+Usado por classificar.py (linha de comando), pela interface (gui.py) e pelo notebook 03 (avaliação no teste).
 
 Regras (PLANO.md, seções 1 a 3):
   - nenhuma detecção acima do limiar do detector     -> vazia/ (original, sem marcação)

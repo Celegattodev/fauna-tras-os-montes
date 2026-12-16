@@ -16,7 +16,7 @@ Espécies-alvo: **lobo-ibérico, javali e corço**. Saídas possíveis: `lobo`, 
 |---|---|---|
 | [01_megadetector_recortes](notebooks/01_megadetector_recortes.ipynb) | MegaDetector em todas as imagens (retomável; só processa as novas; roda no Colab ou no PC), remoção de duplicatas, divisão 70/15/15 sem vazamento, recortes por animal. | não |
 | [02_treino_classificador](notebooks/02_treino_classificador.ipynb) | Treina os classificadores num **run novo**, avalia em `val`, `test` e `test_camtrap`, escolhe o limiar **na validação** e grava uma linha no registro. | sim (ou CPU, ~10-20 min por modelo) |
-| [03_pipeline_hitl](notebooks/03_pipeline_hitl.ipynb) | Pipeline completo em imagens inteiras, com o run mais recente (ou o de `pipeline.run`), métricas separadas por teste público e fotos reais. | não |
+| [03_pipeline_hitl](notebooks/03_pipeline_hitl.ipynb) | Pipeline completo em imagens inteiras com o **mesmo código da ferramenta** ([fauna/pipeline.py](fauna/pipeline.py): mesmas regras, limiares e desenho), sem mover nada; métricas separadas por teste público e fotos reais (automação, acerto, animais perdidos em `vazia`). Roda no Colab ou no PC. | não |
 
 4. **Conferência visual** (no PC): [scripts/conferir.py](scripts/conferir.py) abre uma janela com cada foto que gerou recortes, com as caixas do MegaDetector, e você decide pelo teclado: Enter certa, X descartar, V várias espécies, 1–5 outra classe, ← desfazer. As fotos são **movidas** (com a sua linha do `atribuicoes.csv`), nunca apagadas, e as decisões ficam em `conferencia.csv` no Drive (retomável). Depois, rode o notebook 01 de novo.
    ```
@@ -30,7 +30,9 @@ Espécies-alvo: **lobo-ibérico, javali e corço**. Saídas possíveis: `lobo`, 
    .venv-md\Scripts\python -m ipykernel install --user --name fauna-md --display-name "Python 3.12 (.venv-md, MegaDetector)"
    ```
    No VS Code, escolha o kernel *Python 3.12 (.venv-md, MegaDetector)*. Fora do Colab, os dados vêm de `drive.base_local` (`G:/My Drive/fotoarmadilhas`), e os modelos do MegaDetector, de `modelos/` no Drive. Na CPU, o `MDV6-yolov10-c` leva ~0,2 s por foto e o `-e` ~8 s (teste de 15/12/2026). Cada modelo tem o seu `progresso_<modelo>.jsonl`.
-6. **Ferramenta de triagem** ([classificar.py](classificar.py), lógica em [fauna/pipeline.py](fauna/pipeline.py)): roda no PC, no `.venv-md`. Cada foto da entrada é **movida** para `vazia/`, `outros/`, `lobo/`, `javali/`, `corco/`, `outras_especies/` ou `revisao_humana/` (estrutura e regras no [PLANO.md](PLANO.md), seções 2 e 3). Teste sempre sobre uma cópia das fotos.
+6. **Ferramenta de triagem** ([classificar.py](classificar.py), lógica em [fauna/pipeline.py](fauna/pipeline.py)): roda no PC, no `.venv-md`. **Instalação num PC novo**: Python 3.12 do python.org e dois cliques em `instalar.bat`, que cria o `.venv-md`, instala [requirements-ferramenta.txt](requirements-ferramenta.txt) (só a ferramenta, sem os notebooks) e roda [scripts/instalar_modelos.py](scripts/instalar_modelos.py). Este põe o MegaDetector em `~/.sparrow-engine/models` (do zip no Drive ou da internet) e copia o classificador (`best.onnx` e `limiar.txt` do run de `pipeline.run`) para `models/classificador/`, que a ferramenta usa quando o Drive não está no PC. Num PC sem o Drive, copie essa pasta de um que o tenha. Depois de um treino novo, rode `instalar_modelos.py --atualizar`.
+
+   Cada foto da entrada é **movida** para `vazia/`, `outros/`, `lobo/`, `javali/`, `corco/`, `outras_especies/` ou `revisao_humana/` (estrutura e regras no [PLANO.md](PLANO.md), seções 2 e 3). Teste sempre sobre uma cópia das fotos.
    ```
    .venv-md\Scripts\python classificar.py --entrada FOTOS --saida RESULTADO --simular   # só o CSV
    .venv-md\Scripts\python classificar.py --entrada FOTOS --saida RESULTADO             # move as fotos

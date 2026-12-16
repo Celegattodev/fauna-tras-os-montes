@@ -454,7 +454,10 @@ class App(tk.Tk):
             lim = ler_limiares(self.cfg, run_dir, args)
             self.limiar.set(round(lim.padrao, 2))
             extra = f'  ·  por classe: {dict(lim)}' if lim else ''
-            self.info_modelo.config(text=f'Modelo {run_dir.name} ({peso.name})  ·  limiar do treino '
+            nome = run_dir.name
+            if (run_dir / 'origem.json').exists():   # cópia local (scripts/instalar_modelos.py), sem o Drive
+                nome = json.loads((run_dir / 'origem.json').read_text(encoding='utf-8')).get('run', nome) + ', cópia local'
+            self.info_modelo.config(text=f'Modelo {nome} ({peso.name})  ·  limiar do treino '
                                          f'{num(lim.padrao, 2)}{extra}  ·  detector {self.cfg["deteccao"]["modelo"]}')
         except Exception as ex:
             self.info_modelo.config(text=f'Modelo não encontrado: {ex}', fg=PERIGO)

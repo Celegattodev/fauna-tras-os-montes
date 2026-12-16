@@ -1,0 +1,15 @@
+# Ferramenta de triagem no PC: classificar.py, gui.py (Triagem.bat) e scripts/analisar_revisoes.py.
+# Python 3.12 (o onnxruntime ainda não tem versão para o 3.15). Instalação, uma vez só:
+#   py -3.12 -m venv .venv-md
+#   .venv-md\Scripts\python -m pip install -r requirements-ferramenta.txt
+# Versões testadas em 16/12/2026 entre parênteses.
+
+sparrow-engine==0.1.34   # MegaDetector V6; versão fixa porque fauna/pipeline.py lê os campos do resultado dele
+onnxruntime>=1.20        # classificador best.onnx, sem torch (1.25.1)
+numpy>=2.0               # (2.5.5)
+pillow>=10.0             # abrir, recortar e desenhar as fotos (13.0.0)
+pyyaml>=6.0              # config.yaml (6.0.5)
+# tkinter (interface) vem com o Python do python.org no Windows.
+
+# Opcional, só depois de um treino novo, para criar o best.onnx (classificar.py --exportar-onnx):
+#   .venv-md\Scripts\python -m pip install ultralytics --extra-index-url https://download.pytorch.org/whl/cpu

@@ -5,7 +5,6 @@ import platform
 import time
 from pathlib import Path
 
-import pandas as pd
 import yaml
 
 from .config import IMG_EXTS
@@ -76,6 +75,7 @@ def salvar_metadados(run_dir, cfg, pasta_recortes, extra=None):
 
 def registrar(runs_dir, **linha):
     """Acrescenta uma linha ao registro_experimentos.csv (colunas novas são criadas quando aparecem)."""
+    import pandas as pd   # aqui dentro: a ferramenta de triagem importa este módulo e não precisa do pandas
     arq = Path(runs_dir) / REGISTRO
     linha = {'quando': time.strftime('%Y-%m-%d %H:%M'), **linha}
     df = pd.read_csv(arq) if arq.exists() else pd.DataFrame()

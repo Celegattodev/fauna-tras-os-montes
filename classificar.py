@@ -23,14 +23,23 @@ from fauna.pipeline import Classificador, Detector, Limiares, Triagem, desfazer,
 from fauna.registro import resolver_run
 
 
-def localizar_modelo(cfg, args):
+MODELO_LOCAL = Path(__file__).resolve().parent / 'models' / 'classificador'   # scripts/instalar_modelos.py
+
+
+def localizar_modelo(cfg, args, local=True):
+    """(pasta com limiar.txt, peso). Ordem: --modelo, o run do Drive, a cópia local em models/classificador/
+    (para PCs sem o Drive; com --run explícito, só o Drive)."""
     if args.modelo:
         peso = Path(args.modelo)
-        run_dir = peso.parent.parent.parent
-    else:
+        return peso.parent.parent.parent, peso
+    try:
         run_dir = resolver_run(cfg['caminhos']['runs'], args.run or cfg['pipeline']['run'], cfg['pipeline']['modelo'])
-        pesos = run_dir / cfg['pipeline']['modelo'] / 'weights'
-        peso = pesos / 'best.onnx' if (pesos / 'best.onnx').exists() else pesos / 'best.pt'
+    except (FileNotFoundError, OSError):
+        if local and not args.run and (MODELO_LOCAL / 'best.onnx').exists():
+            return MODELO_LOCAL, MODELO_LOCAL / 'best.onnx'
+        raise
+    pesos = run_dir / cfg['pipeline']['modelo'] / 'weights'
+    peso = pesos / 'best.onnx' if (pesos / 'best.onnx').exists() else pesos / 'best.pt'
     return run_dir, peso
 
 
