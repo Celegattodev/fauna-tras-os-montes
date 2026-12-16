@@ -131,7 +131,12 @@ Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só
   - `--simular` (só gera `resultados_simulacao.csv`, sem mover nada)
   - nomes: subpastas viram prefixo (`cam1__IMG_0001.jpg`); nome repetido ganha `__dup1`
 - [x] Classificador em ONNX (`python classificar.py --exportar-onnx`): roda só com onnxruntime, sem torch, com as mesmas probabilidades do `best.pt` (diferença 0,0 em 25 recortes)
-- [ ] Medir o tempo de um lote de 1000 fotos (no teste de 26 fotos: ~0,3 s/foto na CPU, MegaDetector `-c` + classificador ONNX)
+- [x] Medir o tempo de um lote de 1000 fotos (16/12, cópias de 1000 fotos de `imagens_brutas` sorteadas por classe, 655 MB, PC Core i3-8130U de 2 núcleos, MegaDetector `-c` **sem cascata** com limiar 0,30 + YOLO26s ONNX):
+  - **9,8 min por 1000 fotos (0,59 s/foto**; mediana 0,51, p90 0,97, máx 2,7 s), com a CPU livre. Destinos: 421 revisão, 234 vazia, 127 javali, 120 lobo, 68 corço, 57 outras, 16 outros; nenhum erro
+  - Com outro processo pesado na CPU ao mesmo tempo, 19 min (1,13 s/foto): na hora de triar, fechar o resto
+  - Por etapa (40 fotos de ~3,5 MP): o detector é ~70% do tempo; ler a foto ~12%, classificar ~9%, gravar a cópia marcada ~7%. Reduzir a foto para 1280 px antes do detector quase não ajuda (-11%)
+  - `--desfazer` das 1000: 1809 operações em 14 s, as 1000 voltaram idênticas (md5)
+  - **Falta medir com a cascata** (`deteccao.cascata`): as fotos duvidosas passam pelo `-e` (~10 s/foto), o que deve somar bem mais tempo que o `-c`
 - [ ] Testar sempre sobre uma **cópia** das fotos até confiar no `--desfazer`
 - [x] Instalação simples: [requirements-ferramenta.txt](requirements-ferramenta.txt) (testado num ambiente novo em 16/12) e `Triagem.bat`, que abre a interface com dois cliques
 - [ ] Começar a escrever os **Métodos** do artigo
