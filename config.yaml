@@ -19,7 +19,14 @@ deteccao:                      # MegaDetector V6 via sparrow-engine
   usar_gpu: false              # a versão GPU exige CUDA 12; o Colab vem com CUDA 13
   conf_desenho: 0.20           # caixas guardadas e desenhadas
   conf_recorte: 0.50           # só deteções confiáveis viram exemplos de treino
-  conf_pipeline: 0.30          # limiar do detector no pipeline completo (notebook 03)
+  # Ferramenta (classificar.py, gui.py, notebook 03): cascata escolhida em 16/12/2026 com scripts/avaliar_detector.py,
+  # na validação, com recall 100% (nenhum animal perdido em vazia/). No teste: recall 100% (183/183), 42% das
+  # vazias saem de vazia/, ~20% das fotos vão ao -e. Sem cascata (modelo: null), o -c sozinho ficaria em 0,20.
+  conf_pipeline: 0.40          # modelo principal: maior confiança >= isto -> a foto segue sem consultar o -e
+  cascata:
+    modelo: MDV6-yolov10-e     # decide a zona cinzenta (~10 s/foto na CPU); null desliga a cascata
+    conf_baixo: 0.05           # maior confiança do principal abaixo disto -> vazia/ sem consultar o -e
+    conf_modelo: 0.20          # limiar do -e na zona cinzenta
   margem: 0.05                 # margem do recorte (fração da caixa)
   lado_minimo: 64              # ignora recortes menores (pixels)
   imagem_inteira_se_falhar: true

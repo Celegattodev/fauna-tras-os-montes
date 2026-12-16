@@ -48,18 +48,34 @@ class Deteccao:
 
 
 class Detector:
-    """MegaDetector V6 via sparrow-engine (o modelo fica em ~/.sparrow-engine/models)."""
+    """MegaDetector V6 via sparrow-engine (os modelos ficam em ~/.sparrow-engine/models).
 
-    def __init__(self, modelo, limiar):
+    Sem cascata: as caixas com confiança >= `limiar`.
+    Com cascata (dict com modelo, conf_baixo, conf_modelo), escolhida em scripts/avaliar_detector.py:
+      - maior confiança do modelo principal >= limiar      -> as caixas dele acima do limiar;
+      - maior confiança < conf_baixo                         -> nenhuma caixa (vazia);
+      - no meio (zona cinzenta): o modelo da cascata (maior e mais lento) decide, com as caixas >= conf_modelo.
+    `n_fotos` e `n_cascata` contam quantas fotos passaram e quantas foram ao segundo modelo."""
+
+    def __init__(self, modelo, limiar, cascata=None):
         import sparrow_engine
         self._se, self.modelo, self.limiar = sparrow_engine, modelo, limiar
+        self.cascata = cascata if cascata and cascata.get('modelo') else None
+        self.n_fotos = self.n_cascata = 0
 
-    def __call__(self, img):
-        res = self._se.detect(np.asarray(img), model=self.modelo, threshold=self.limiar, channel_order='rgb')[0]
+    def descricao(self):
+        if not self.cascata:
+            return f'{self.modelo} (limiar {self.limiar})'
+        c = self.cascata
+        return (f'{self.modelo} (< {c["conf_baixo"]} vazia, >= {self.limiar} segue) + {c["modelo"]} '
+                f'na zona cinzenta (limiar {c["conf_modelo"]})')
+
+    def _detectar(self, img, modelo, limiar):
+        res = self._se.detect(np.asarray(img), model=modelo, threshold=limiar, channel_order='rgb')[0]
         w, h = img.size
         dets = []
         for d in res.detections:
-            if float(d.confidence) < self.limiar:
+            if float(d.confidence) < limiar:
                 continue
             b = d.bbox
             x2 = b.x_max if hasattr(b, 'x_max') else b.x_min + b.width
@@ -68,6 +84,25 @@ class Detector:
             dets.append(Deteccao({'car': 'vehicle'}.get(cat, cat), float(d.confidence),
                                  (int(b.x_min * w), int(b.y_min * h), int(x2 * w), int(y2 * h))))
         return dets
+
+    def __call__(self, img):
+        self.n_fotos += 1
+        if not self.cascata:
+            return self._detectar(img, self.modelo, self.limiar)
+        c = self.cascata
+        dets = self._detectar(img, self.modelo, min(c['conf_baixo'], self.limiar))
+        maior = max((d.confianca for d in dets), default=0.0)
+        if maior >= self.limiar:
+            return [d for d in dets if d.confianca >= self.limiar]
+        if maior < c['conf_baixo']:
+            return []
+        self.n_cascata += 1
+        return self._detectar(img, c['modelo'], c['conf_modelo'])
+
+
+def detector_do_config(det):
+    """Detector a partir da seção `deteccao` do config.yaml."""
+    return Detector(det['modelo'], det['conf_pipeline'], det.get('cascata'))
 
 
 class Classificador:

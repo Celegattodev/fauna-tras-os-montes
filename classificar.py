@@ -19,7 +19,7 @@ from collections import Counter
 from pathlib import Path
 
 from fauna.config import carregar
-from fauna.pipeline import Classificador, Detector, Limiares, Triagem, desfazer, exportar_onnx
+from fauna.pipeline import Classificador, Limiares, Triagem, desfazer, detector_do_config, exportar_onnx
 from fauna.registro import resolver_run
 
 
@@ -102,11 +102,12 @@ def main():
 
     limiares = ler_limiares(cfg, run_dir, args)
     det = cfg['deteccao']
-    print(f'Detector: {det["modelo"]} (limiar {det["conf_pipeline"]})')
+    detector = detector_do_config(det)
+    print(f'Detector: {detector.descricao()}')
     print(f'Classificador: {peso}  | limiar {limiares.padrao}'
           + (f' {dict(limiares)}' if limiares else '')
           + f'  | sempre revisar: {cfg["pipeline"]["sempre_revisar"] or "nenhuma"}')
-    triagem = Triagem(Detector(det['modelo'], det['conf_pipeline']),
+    triagem = Triagem(detector,
                       Classificador(peso, cfg['classificador']['imgsz']),
                       limiares, set(cfg['pipeline']['sempre_revisar'] or []), det['margem'])
     print(('SIMULAÇÃO (nada é movido): ' if args.simular else '') + f'{args.entrada} -> {args.saida}')

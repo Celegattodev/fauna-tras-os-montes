@@ -1,6 +1,6 @@
 """Deixa os modelos da ferramenta de triagem no PC, para ela rodar sem o Google Drive. Chamado por instalar.bat.
 
-  - MegaDetector (deteccao.modelo do config.yaml) em ~/.sparrow-engine/models: do zip guardado no Drive
+  - MegaDetector (deteccao.modelo e, se houver, deteccao.cascata.modelo do config.yaml) em ~/.sparrow-engine/models: do zip guardado no Drive
     (modelos/<id>.zip) se o Drive estiver neste PC, senão baixado da internet pelo sparrow-engine.
   - Classificador: copia best.onnx e limiar.txt do run de pipeline.run (Drive) para models/classificador/ nesta
     pasta. Sem o Drive, copie essa pasta de um PC que o tenha. classificar.py e gui.py usam o run do Drive
@@ -26,8 +26,13 @@ LOCAL = RAIZ / 'models' / 'classificador'
 
 
 def detector(cfg):
+    cascata = (cfg['deteccao'].get('cascata') or {}).get('modelo')
+    for modelo in [cfg['deteccao']['modelo']] + ([cascata] if cascata else []):
+        instalar_detector(cfg, modelo)
+
+
+def instalar_detector(cfg, modelo):
     import sparrow_engine
-    modelo = cfg['deteccao']['modelo']
     if (PASTA_MD / modelo).exists():
         print(f'MegaDetector {modelo}: já instalado.')
     else:

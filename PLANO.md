@@ -104,9 +104,13 @@ Cuidados:
 Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só confirmo a espécie. O CVAT só vale a pena para fotos com duas espécies.
 
 ### Fase 2: Detector, etapas 1 e 2 (semana 2)
-- [ ] Rodar o MegaDetector no teste (vazias, animais, pessoas e veículos) e escolher `deteccao.conf_pipeline` para **recall ≥ 99% em animais**
-- [ ] Medir quantas vazias viram falsos positivos (vão para classificação e acabam em revisão)
-- [ ] Comparar `MDV6-yolov10-e` e `MDV6-yolov10-c` em tempo na CPU e em recall
+- [x] Rodar o MegaDetector no teste (vazias, animais, pessoas e veículos) e escolher `deteccao.conf_pipeline` para **recall ≥ 99% em animais**
+- [x] Medir quantas vazias viram falsos positivos (vão para classificação e acabam em revisão)
+- [x] Comparar `MDV6-yolov10-e` e `MDV6-yolov10-c` em tempo na CPU e em recall
+  - **Feito em 16/12** ([scripts/avaliar_detector.py](scripts/avaliar_detector.py)), só fontes de fotoarmadilha, gabarito completo em validação (195 com animal / 57 sem) e teste (183 / 57). O `-c` sozinho não chega a 99% no teste (97,3% a 0,20); o `-e` sim, mas leva ~10,8 s/foto.
+  - **Adotada a cascata com recall 100% na validação** (critério endurecido de 99% para 100% depois de ver o teste: declarar no artigo e mostrar os dois). `-c` < 0,05 → vazia; ≥ 0,40 → segue; no meio o `-e` decide com limiar 0,20. Teste: recall 100% (183/183), 42% das vazias saem de vazia/. Com 99%: recall 97,3%, FP 14%.
+  - Custo: ~70% das vazias e ~3,5% das fotos com animal caem na zona cinzenta e vão ao `-e`. Tempo do detector por 1000 fotos: ~47 min com 30% de vazias, ~1h10 com 50%, ~1h50 com 80%.
+  - Não avaliado: fotos só com pessoas/veículos (não há no teste).
 
 ### Fase 3: Classificador, etapa 3 (semana 2, semana leve por causa do Natal)
 - [ ] Retreinar YOLO26 e yolo11 com os dados novos (notebook 02)

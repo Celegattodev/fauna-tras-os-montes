@@ -29,7 +29,7 @@ from PIL import Image, ImageDraw, ImageOps, ImageTk
 from classificar import ler_limiares, localizar_modelo
 from fauna import revisao
 from fauna.config import carregar
-from fauna.pipeline import LOG, OUTROS, REVISAO, VAZIA, Classificador, Detector, Triagem, desfazer
+from fauna.pipeline import LOG, OUTROS, REVISAO, VAZIA, Classificador, Triagem, desfazer, detector_do_config
 
 PREFS = Path.home() / '.fauna_triagem.json'
 NOMES = {'corco': 'corço', 'outras_especies': 'outras espécies', 'revisao_humana': 'revisão humana',
@@ -458,7 +458,9 @@ class App(tk.Tk):
             if (run_dir / 'origem.json').exists():   # cópia local (scripts/instalar_modelos.py), sem o Drive
                 nome = json.loads((run_dir / 'origem.json').read_text(encoding='utf-8')).get('run', nome) + ', cópia local'
             self.info_modelo.config(text=f'Modelo {nome} ({peso.name})  ·  limiar do treino '
-                                         f'{num(lim.padrao, 2)}{extra}  ·  detector {self.cfg["deteccao"]["modelo"]}')
+                                         f'{num(lim.padrao, 2)}{extra}  ·  detector {self.cfg["deteccao"]["modelo"]}'
+                                         + (f' + {cascata["modelo"]} nas fotos duvidosas'
+                                            if (cascata := self.cfg['deteccao'].get('cascata') or {}).get('modelo') else ''))
         except Exception as ex:
             self.info_modelo.config(text=f'Modelo não encontrado: {ex}', fg=PERIGO)
 
@@ -506,7 +508,7 @@ class App(tk.Tk):
                 args = SimpleNamespace(modelo=None, run=None, limiar=limiar)
                 run_dir, peso = localizar_modelo(self.cfg, args)
                 det = self.cfg['deteccao']
-                self._triagem = Triagem(Detector(det['modelo'], det['conf_pipeline']),
+                self._triagem = Triagem(detector_do_config(det),
                                         Classificador(peso, self.cfg['classificador']['imgsz']),
                                         ler_limiares(self.cfg, run_dir, args),
                                         set(self.cfg['pipeline']['sempre_revisar'] or []), det['margem'])
