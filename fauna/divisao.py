@@ -17,6 +17,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 SPLITS = ('train', 'val', 'test')
+PRIORIDADE = {'test': 0, 'val': 1, 'train': 2}   # se um grupo junta splits congelados diferentes, o teste vence
 LILA_SEM_CAMERA = {'Missouri Camera Traps'}      # `local` é o nome da base, não a câmera
 SITIO_ANO = re.compile(r'^([A-Z]\d+)_\d{4}(_w)?$')   # Peneda-Gerês: 'C6_2021_w' -> 'C6'
 
@@ -65,12 +66,13 @@ def estrato(reg):
     return f"{reg['especie']}|{origem}"
 
 
-def dividir(especies_por_grupo, proporcoes, chave):
+def dividir(especies_por_grupo, proporcoes, chave, fixos=None):
     """Atribui cada grupo a um split, perto das proporções em CADA estrato (espécie + origem).
 
     especies_por_grupo: {grupo: Counter(estrato -> nº de imagens)}; chave(grupo) desempata de forma
     estável. Os grupos maiores (câmeras com muitas fotos) são encaixados primeiro, e cada grupo vai para
     o split com o maior déficit relativo nas suas espécies. Determinístico: mesma entrada, mesma divisão.
+    fixos: {grupo: split} já decididos (divisão congelada); entram na conta das proporções e não mudam.
     """
     total = Counter()
     for c in especies_por_grupo.values():
@@ -78,7 +80,11 @@ def dividir(especies_por_grupo, proporcoes, chave):
     atual = {s: Counter() for s in SPLITS}
     alvo = dict(zip(SPLITS, proporcoes))
     resultado = {}
-    for g in sorted(especies_por_grupo, key=lambda g: (-sum(especies_por_grupo[g].values()), chave(g))):
+    for g, s in (fixos or {}).items():
+        if g in especies_por_grupo:
+            resultado[g] = s
+            atual[s].update(especies_por_grupo[g])
+    for g in sorted((g for g in especies_por_grupo if g not in resultado), key=lambda g: (-sum(especies_por_grupo[g].values()), chave(g))):
         c = especies_por_grupo[g]
 
         def deficit(s):
@@ -88,6 +94,54 @@ def dividir(especies_por_grupo, proporcoes, chave):
         resultado[g] = s
         atual[s].update(c)
     return resultado
+
+
+# ------------------------------------------------------------------ divisão congelada
+
+CAMPOS_CONGELADA = ['imagem', 'camera', 'especie', 'split', 'congelada_em']
+
+
+def congelar(imagens_csv, destino, data):
+    """Grava a divisão atual (saida_etapa1/imagens.csv) em `destino`. Só os splits train/val/test:
+    test_camtrap é decidido pela fonte e não precisa ser congelado."""
+    with open(imagens_csv, encoding='utf-8', newline='') as f:
+        linhas = [l for l in csv.DictReader(f) if l['split'] in SPLITS]
+    with open(destino, 'w', encoding='utf-8', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=CAMPOS_CONGELADA)
+        w.writeheader()
+        for l in linhas:
+            w.writerow(dict(imagem=l['imagem'], camera=l.get('camera') or '', especie=l['especie'],
+                            split=l['split'], congelada_em=data))
+    return Counter(l['split'] for l in linhas)
+
+
+def ler_congelada(caminho):
+    """({imagem: split}, {câmera: split}, data) do arquivo congelado; vazios se ele não existir."""
+    if not Path(caminho).exists():
+        return {}, {}, None
+    with open(caminho, encoding='utf-8', newline='') as f:
+        linhas = list(csv.DictReader(f))
+    por_imagem = {l['imagem']: l['split'] for l in linhas}
+    por_camera = {}
+    for l in linhas:
+        if l['camera']:
+            atual = por_camera.get(l['camera'])
+            if atual is None or PRIORIDADE[l['split']] < PRIORIDADE[atual]:
+                por_camera[l['camera']] = l['split']
+    return por_imagem, por_camera, (linhas[0]['congelada_em'] if linhas else None)
+
+
+def splits_congelados(grupos, regs, por_imagem, por_camera):
+    """{grupo: split} para os grupos que têm alguma imagem ou câmera no arquivo congelado, e quantos
+    grupos juntavam splits congelados diferentes (resolvidos a favor do teste)."""
+    fixos, conflitos = {}, 0
+    for g, membros in grupos.items():
+        achados = {por_imagem.get(regs[i]['imagem']) or por_camera.get(regs[i].get('camera') or '\0')
+                   for i in membros} - {None}
+        if achados:
+            fixos[g] = min(achados, key=PRIORIDADE.get)
+            conflitos += len(achados) > 1
+    return fixos, conflitos
 
 
 def resumo_origem(regs, trecho):
