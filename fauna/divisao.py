@@ -122,6 +122,15 @@ def ler_congelada(caminho):
     with open(caminho, encoding='utf-8', newline='') as f:
         linhas = list(csv.DictReader(f))
     por_imagem = {l['imagem']: l['split'] for l in linhas}
+    # fotos movidas depois de congelar (scripts/conferir.py, scripts/mover_sem_animal.py) seguem com o split:
+    # sem isto, uma foto sem câmera conhecida que mudou de pasta viraria um grupo novo e seria sorteada de novo
+    conferencia = Path(caminho).parent / 'conferencia.csv'
+    if conferencia.exists():
+        with open(conferencia, encoding='utf-8', newline='') as f:
+            for l in csv.DictReader(f):   # em ordem: uma foto movida duas vezes segue a cadeia
+                destino = (l.get('destino') or '').removeprefix('imagens_brutas/')
+                if l.get('destino', '').startswith('imagens_brutas/') and l['imagem'] in por_imagem:
+                    por_imagem[destino] = por_imagem.pop(l['imagem'])
     por_camera = {}
     for l in linhas:
         if l['camera']:
