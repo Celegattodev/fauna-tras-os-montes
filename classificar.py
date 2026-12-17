@@ -8,9 +8,12 @@
 Estrutura de saída: PLANO.md, seção 3. Retomável: se parar no meio, rode de novo com os mesmos argumentos
 (as fotos já processadas saíram da pasta de entrada).
 
-O classificador vem do run de `pipeline.run` no config.yaml (por padrão o mais recente). Usa weights/best.onnx
-se existir (só precisa de onnxruntime); senão best.pt (precisa de ultralytics). Para criar o .onnx:
-    python classificar.py --exportar-onnx
+O classificador depende de `pipeline.classificador` no config.yaml:
+  - deepfaune: DeepFaune 1.5 + cabeça treinada no exp03, num único ONNX (pasta `pipeline.deepfaune` no Drive,
+    criada por scripts/exportar_deepfaune.py). Só precisa de onnxruntime.
+  - yolo: o run de `pipeline.run` (por padrão o mais recente). Usa weights/best.onnx se existir (só precisa de
+    onnxruntime); senão best.pt (precisa de ultralytics). Para criar o .onnx: python classificar.py --exportar-onnx
+`--run` força um run YOLO, seja qual for o config.
 """
 import argparse
 import sys
@@ -24,14 +27,30 @@ from fauna.registro import resolver_run
 
 
 MODELO_LOCAL = Path(__file__).resolve().parent / 'models' / 'classificador'   # scripts/instalar_modelos.py
+DEEPFAUNE_LOCAL = Path(__file__).resolve().parent / 'models' / 'deepfaune'
+ARQ_DEEPFAUNE = 'deepfaune_cabeca.onnx'   # scripts/exportar_deepfaune.py
+
+
+def usa_deepfaune(cfg, args=None):
+    return cfg['pipeline'].get('classificador', 'yolo') == 'deepfaune' and not getattr(args, 'run', None)
 
 
 def localizar_modelo(cfg, args, local=True):
-    """(pasta com limiar.txt, peso). Ordem: --modelo, o run do Drive, a cópia local em models/classificador/
-    (para PCs sem o Drive; com --run explícito, só o Drive)."""
+    """(pasta com limiar.txt, peso). Ordem: --modelo; o Drive (pasta do DeepFaune ou run YOLO, conforme
+    pipeline.classificador); a cópia local em models/deepfaune/ ou models/classificador/ (para PCs sem o Drive;
+    com --run explícito, só o Drive)."""
     if args.modelo:
         peso = Path(args.modelo)
-        return peso.parent.parent.parent, peso
+        # DeepFaune: limiar.txt ao lado do .onnx; YOLO: <run>/<modelo>/weights/best.*
+        return (peso.parent if (peso.parent / 'limiar.txt').exists() else peso.parent.parent.parent), peso
+    if usa_deepfaune(cfg, args):
+        pasta = cfg['caminhos']['base'] / cfg['pipeline']['deepfaune']
+        if (pasta / ARQ_DEEPFAUNE).exists():
+            return pasta, pasta / ARQ_DEEPFAUNE
+        if local and (DEEPFAUNE_LOCAL / ARQ_DEEPFAUNE).exists():
+            return DEEPFAUNE_LOCAL, DEEPFAUNE_LOCAL / ARQ_DEEPFAUNE
+        raise FileNotFoundError(f'{ARQ_DEEPFAUNE} não está em {pasta} nem em {DEEPFAUNE_LOCAL}: rode '
+                                'scripts/exportar_deepfaune.py (ou instalar.bat), ou use pipeline.classificador: yolo.')
     try:
         run_dir = resolver_run(cfg['caminhos']['runs'], args.run or cfg['pipeline']['run'], cfg['pipeline']['modelo'])
     except (FileNotFoundError, OSError):
@@ -73,9 +92,9 @@ def main():
     ap.add_argument('--simular', action='store_true', help='não move nada; grava resultados_simulacao.csv')
     ap.add_argument('--desfazer', action='store_true', help='lê log_movimentos.csv e devolve as fotos')
     ap.add_argument('--lote', help='com --desfazer: só este lote (coluna "lote" do log)')
-    ap.add_argument('--run', help='run em runs_etapa2 (padrão: pipeline.run do config.yaml)')
-    ap.add_argument('--modelo', help='caminho de um best.onnx ou best.pt (ignora --run)')
-    ap.add_argument('--limiar', type=float, help='limiar do classificador (padrão: limiar.txt do run)')
+    ap.add_argument('--run', help='usa o YOLO deste run em runs_etapa2 (padrão: pipeline.classificador do config.yaml)')
+    ap.add_argument('--modelo', help=f'caminho de um {ARQ_DEEPFAUNE}, best.onnx ou best.pt (ignora --run)')
+    ap.add_argument('--limiar', type=float, help='limiar do classificador (padrão: limiar.txt do modelo)')
     ap.add_argument('--exportar-onnx', action='store_true', help='cria best.onnx ao lado do best.pt do run e sai')
     ap.add_argument('--config', help='outro config.yaml')
     args = ap.parse_args()
@@ -94,6 +113,9 @@ def main():
 
     run_dir, peso = localizar_modelo(cfg, args)
     if args.exportar_onnx:
+        if peso.suffix == '.onnx' and peso.name == ARQ_DEEPFAUNE:
+            ap.error('o DeepFaune se exporta com scripts/exportar_deepfaune.py; --exportar-onnx é para runs YOLO '
+                     '(use com --run)')
         pt = peso.with_suffix('.pt')
         print('ONNX criado:', exportar_onnx(pt, cfg['classificador']['imgsz']))
         return 0

@@ -49,6 +49,12 @@ classificador:
   alvo_acuracia: 0.95     # acurácia mínima nas decisões automáticas; o limiar é escolhido na VALIDAÇÃO
 
 pipeline:
+  # Classificador da ferramenta (classificar.py, gui.py, notebook 03):
+  #   deepfaune = DeepFaune 1.5 + cabeça treinada no exp03 (test 0,985 contra 0,821 do YOLO26; ~60x mais lento),
+  #               num ONNX criado por scripts/exportar_deepfaune.py na pasta `deepfaune` abaixo (Drive);
+  #   yolo      = o run de `run` abaixo.
+  classificador: deepfaune
+  deepfaune: modelos/deepfaune_cabeca   # pasta no Drive com deepfaune_cabeca.onnx, limiar.txt e origem.json
   run: ultimo             # pasta em runs_etapa2 a usar, ou "ultimo" (o treino mais recente)
   modelo: yolo26s-cls     # subpasta do run com weights/best.pt
   sempre_revisar: []  # espécies que sempre vão para revisão humana, qualquer que seja a confiança

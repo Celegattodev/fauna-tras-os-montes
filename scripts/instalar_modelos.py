@@ -2,9 +2,11 @@
 
   - MegaDetector (deteccao.modelo e, se houver, deteccao.cascata.modelo do config.yaml) em ~/.sparrow-engine/models: do zip guardado no Drive
     (modelos/<id>.zip) se o Drive estiver neste PC, senão baixado da internet pelo sparrow-engine.
-  - Classificador: copia best.onnx e limiar.txt do run de pipeline.run (Drive) para models/classificador/ nesta
-    pasta. Sem o Drive, copie essa pasta de um PC que o tenha. classificar.py e gui.py usam o run do Drive
-    quando ele existe, senão esta cópia.
+  - Classificador (pipeline.classificador no config.yaml): copia o modelo e o limiar.txt do Drive para esta pasta:
+      deepfaune -> deepfaune_cabeca.onnx (~1,2 GB) de pipeline.deepfaune para models/deepfaune/;
+      yolo      -> best.onnx do run de pipeline.run para models/classificador/.
+    Sem o Drive, copie essa pasta de um PC que o tenha. classificar.py e gui.py usam o Drive quando ele existe,
+    senão esta cópia.
 
     .venv-md\\Scripts\\python scripts/instalar_modelos.py [--atualizar]
 """
@@ -51,7 +53,10 @@ def instalar_detector(cfg, modelo):
 
 
 def classificador(cfg, atualizar):
-    from classificar import localizar_modelo
+    from classificar import ARQ_DEEPFAUNE, DEEPFAUNE_LOCAL, localizar_modelo, usa_deepfaune
+    deepfaune = usa_deepfaune(cfg)
+    local, arq = (DEEPFAUNE_LOCAL, ARQ_DEEPFAUNE) if deepfaune else (LOCAL, 'best.onnx')
+    nome_modelo = 'deepfaune' if deepfaune else cfg['pipeline']['modelo']
     try:
         run_dir, peso = localizar_modelo(cfg, SimpleNamespace(modelo=None, run=None), local=False)
     except (FileNotFoundError, OSError):
@@ -59,31 +64,35 @@ def classificador(cfg, atualizar):
     if peso is not None and peso.suffix != '.onnx':
         raise SystemExit(f'O run {run_dir.name} não tem best.onnx. Crie com: '
                          r'.venv-md\Scripts\python classificar.py --exportar-onnx (precisa do ultralytics).')
-    origem = LOCAL / 'origem.json'
+    origem = local / 'origem.json'
     if peso is None:
-        if (LOCAL / 'best.onnx').exists():
+        if (local / arq).exists():
             info = json.loads(origem.read_text(encoding='utf-8')) if origem.exists() else {}
-            print(f'Classificador: sem o Drive; usando a cópia local (run {info.get("run", "?")}).')
+            print(f'Classificador: sem o Drive; usando a cópia local ({info.get("run", "?")}).')
         else:
-            raise SystemExit(f'Classificador: o Drive não está neste PC e não há cópia local. Copie a pasta '
-                             f'{LOCAL.relative_to(RAIZ)} de um PC com o Drive e rode de novo.')
+            dica = (' Ou exporte o DeepFaune: .venv-md\\Scripts\\python scripts/exportar_deepfaune.py'
+                    if deepfaune else '')
+            raise SystemExit(f'Classificador: o modelo não está no Drive deste PC e não há cópia local. Copie a pasta '
+                             f'{local.relative_to(RAIZ)} de um PC com o Drive e rode de novo.{dica}')
     else:
         info = json.loads(origem.read_text(encoding='utf-8')) if origem.exists() else {}
-        mesmo = (info.get('run') == run_dir.name and (LOCAL / 'best.onnx').exists()
-                 and (LOCAL / 'best.onnx').stat().st_size == peso.stat().st_size)
+        mesmo = (info.get('run') == run_dir.name and (local / arq).exists()
+                 and (local / arq).stat().st_size == peso.stat().st_size)
         if mesmo and not atualizar:
-            print(f'Classificador: cópia local já é do run {run_dir.name}.')
+            print(f'Classificador: cópia local já é de {run_dir.name}.')
         else:
-            LOCAL.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(peso, LOCAL / 'best.onnx')
+            local.mkdir(parents=True, exist_ok=True)
+            if deepfaune:
+                print('Classificador: copiando o DeepFaune do Drive (~1,2 GB)...')
+            shutil.copy2(peso, local / arq)
             if (run_dir / 'limiar.txt').exists():
-                shutil.copy2(run_dir / 'limiar.txt', LOCAL / 'limiar.txt')
-            origem.write_text(json.dumps({'run': run_dir.name, 'modelo': cfg['pipeline']['modelo'],
+                shutil.copy2(run_dir / 'limiar.txt', local / 'limiar.txt')
+            origem.write_text(json.dumps({'run': run_dir.name, 'modelo': nome_modelo,
                                           'copiado_em': time.strftime('%Y-%m-%d %H:%M')}, indent=1),
                               encoding='utf-8')
-            print(f'Classificador: copiado do run {run_dir.name} para {LOCAL.relative_to(RAIZ)}.')
+            print(f'Classificador: copiado de {run_dir.name} para {local.relative_to(RAIZ)}.')
     import onnxruntime as ort
-    ort.InferenceSession(str(LOCAL / 'best.onnx'), providers=['CPUExecutionProvider'])
+    ort.InferenceSession(str(local / arq), providers=['CPUExecutionProvider'])
     print('Classificador: ok.')
 
 

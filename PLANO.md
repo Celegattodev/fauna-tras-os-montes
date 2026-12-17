@@ -1,7 +1,7 @@
 # Plano de ação até a submissão do artigo (24/01/2027)
 
 Este arquivo descreve **o que ainda vai ser feito ou mudado**. O que já funciona está no [README.md](README.md).
-Escrito em 15/12/2026. Marque as caixas à medida que as tarefas forem feitas.
+Escrito em 15/12/2026; atualizado em 17/12/2026 (o classificador passou a ser o DeepFaune + cabeça, ver Fase 3). Marque as caixas à medida que as tarefas forem feitas.
 
 ## 1. Objetivo final
 
@@ -13,7 +13,7 @@ fotos misturadas (lote de até ~1000)
    ▼  Etapa 1+2: MegaDetector V6 (uma passada só: caixas com categoria animal/pessoa/veículo + confiança)
    ├─ nenhuma caixa acima do limiar ─────────────────────────► vazia/
    ├─ só pessoa ou veículo ──────────────────────────────────► outros/          (com bbox)
-   └─ há animal (mesmo com pessoa junto) → recorte de cada animal → YOLO26-cls
+   └─ há animal (mesmo com pessoa junto) → recorte quadrado de cada animal → DeepFaune + cabeça (YOLO26: linha de base)
                  ├─ confiança ≥ limiar em lobo/javali/corço ──► lobo/ javali/ corco/   (com bbox)
                  ├─ confiança ≥ limiar em outras_especies ────► outras_especies/       (com bbox)
                  └─ confiança < limiar ───────────────────────► revisao_humana/        (com bbox)
@@ -113,14 +113,21 @@ Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só
   - Não avaliado: fotos só com pessoas/veículos (não há no teste).
 
 ### Fase 3: Classificador, etapa 3 (semana 2, semana leve por causa do Natal)
-- [ ] Retreinar YOLO26 e yolo11 com os dados novos (notebook 02)
-- [ ] Testar o tamanho `n` além do `s`: mais rápido na CPU, talvez com acurácia parecida
+- [x] **Comparar com o DeepFaune** ([exp03](notebooks/experimentos/exp03_deepfaune.ipynb), 17/12): nos mesmos recortes, acurácia no `test` de 0,821 (YOLO26) → 0,959 (DeepFaune 1.5 como está) → **0,985 (DeepFaune + cabeça** treinada no `train`, regressão logística sobre o DeepFaune congelado). McNemar p < 0,001 contra o YOLO26; lobo 0,80 → 0,96; noturnas 0,86 → 0,98. No `test_camtrap` (37 recortes, sem lobo nem corço) os três empatam em 0,973.
+  - **Adotado na ferramenta** (`pipeline.classificador: deepfaune`): um único ONNX ([scripts/exportar_deepfaune.py](scripts/exportar_deepfaune.py)), conferido contra o exp03 (diferença 0,0000). Custo: **3,25 s por recorte no i3**, contra ~0,04 s do YOLO26.
+  - **O YOLO26 vira linha de base** do artigo (o degrau "modelo treinado do zero") e alternativa rápida (`pipeline.classificador: yolo`).
+  - Para o artigo: citar o DeepFaune (pesos CC BY-SA 4.0); declarar que não dá para excluir que o treino dele tenha visto fotos do GBIF/LILA do nosso teste; erros restantes: lobos negros norte-americanos (LILA) e um recorte escuro do GBIF.
+- [ ] Retreinar YOLO26 e yolo11 com os dados novos (notebook 02), só como linha de base
+- [ ] Velocidade do DeepFaune na CPU: ONNX **int8** (conferir a acurácia no teste de novo) e/ou **cascata** (YOLO26 decide os recortes muito confiantes, o DeepFaune o resto)
+- [ ] Mais fotos reais de fotoarmadilha **com lobo e corço** no `test_camtrap`: hoje ele não separa os modelos
 - [ ] Comparação para o artigo: **só dados públicos antigos** vs **com fotoarmadilha** (mostra o efeito do domínio)
 
 ### Fase 4: Regras de decisão e limiares (semana 2)
 - [x] `pipeline.sempre_revisar: []` no `config.yaml` (lobo passa a ir direto)
-- [ ] Limiar escolhido na validação, global ou por classe (talvez mais alto para o lobo), com o critério `alvo_acuracia`
-- [ ] Medir no teste a taxa de automação e a precisão das decisões automáticas
+- [x] Limiar escolhido na validação: **0,52** para o DeepFaune + cabeça (menor limiar com 99% de acerto nas decisões automáticas da validação; com o alvo 0,95 dava 0, ou seja, tudo automático)
+- [x] Medir no teste a taxa de automação e a precisão das decisões automáticas, nos recortes (exp03, alvo 0,99): DeepFaune + cabeça 99,5% automático com 0,990 de acerto; YOLO26 54% com 0,905
+- [ ] Repetir a medida nas **fotos inteiras**, com o detector (notebook 03 com o DeepFaune)
+- [ ] Limiar mais alto só para o lobo? Hoje há 1 "lobo" falso automático no teste (recorte escuro do GBIF, confiança 0,97)
 
 ### Fase 5: Ferramenta final (semana 3)
 - [x] `fauna/pipeline.py` com a lógica da ferramenta (detector, classificador, regras, desenho, arquivos, log, desfazer), para o script, a interface e o notebook usarem o mesmo código
@@ -141,6 +148,7 @@ Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só
   - Por etapa (40 fotos de ~3,5 MP): o detector é ~70% do tempo; ler a foto ~12%, classificar ~9%, gravar a cópia marcada ~7%. Reduzir a foto para 1280 px antes do detector quase não ajuda (-11%)
   - `--desfazer` das 1000: 1809 operações em 14 s, as 1000 voltaram idênticas (md5)
   - **Falta medir com a cascata** (`deteccao.cascata`): as fotos duvidosas passam pelo `-e` (~10 s/foto), o que deve somar bem mais tempo que o `-c`
+  - **Falta medir com o DeepFaune** (3,25 s por recorte): estimativa de ~+27 min por 1000 fotos com ~500 animais. Teste de 17/12 com 10 fotos (cascata + DeepFaune): 9,75 s/foto, todas no destino certo
 - [ ] Testar sempre sobre uma **cópia** das fotos até confiar no `--desfazer`
 - [x] Instalação simples: [requirements-ferramenta.txt](requirements-ferramenta.txt) (testado num ambiente novo em 16/12) e `Triagem.bat`, que abre a interface com dois cliques
 - [ ] Começar a escrever os **Métodos** do artigo
@@ -167,7 +175,8 @@ Não é preciso desenhar caixas no CVAT: o MegaDetector gera as caixas, e eu só
 | **Precisão das decisões automáticas**, por classe | De tudo que foi para `lobo/`, quanto é lobo mesmo, e assim por diante |
 | **Carga de revisão** | % das fotos que vão para `revisao_humana/` |
 | **Tempo economizado** | Triagem manual vs com a ferramenta (ex.: "de 40 min para 8 min em 200 fotos") |
-| Comparações | YOLO26 vs yolo11; só dados públicos vs com fotoarmadilha; dia vs noite |
+| Comparações | **YOLO26 do zero vs DeepFaune como está vs DeepFaune + cabeça** (exp03, McNemar); YOLO26 vs yolo11; só dados públicos vs com fotoarmadilha; dia vs noite |
+| Custo | Tempo por foto e por lote de 1000 na CPU do PC, para cada classificador |
 
 Com o teste pequeno, reportar **intervalos de confiança** (bootstrap ou Wilson). O teste vem de **câmeras que não estão no treino**; senão a métrica fica otimista.
 
@@ -188,6 +197,6 @@ Com o teste pequeno, reportar **intervalos de confiança** (bootstrap ou Wilson)
 |---|---|
 | Poucas fotos de lobo em fotoarmadilha | Decidir em ~20/12: lobo com limiar mais alto e limitação declarada no artigo |
 | Atalhos do modelo (noite = lobo, faixa da câmera) | Equilibrar dia/noite por classe; conferir os exemplos de erro; experimentos 01 e 02 |
-| CPU lenta demais para 1000 fotos | Versão compacta do MegaDetector, classificador `n`, ONNX/OpenVINO; lotes menores |
+| CPU lenta demais para 1000 fotos | Versão compacta do MegaDetector; DeepFaune em int8 ou em cascata com o YOLO26; voltar ao YOLO26 (`pipeline.classificador: yolo`); lotes menores |
 | Mover arquivos e perder fotos | `log_movimentos.csv`, `--desfazer`, `--simular` e testar sobre cópias |
 | Sem tempo para a interface | Entregar só a tela de revisão; a tela principal pode ser um `.bat` |

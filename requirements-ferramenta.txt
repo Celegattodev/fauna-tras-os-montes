@@ -5,7 +5,7 @@
 # Versões testadas em 16/12/2026 entre parênteses.
 
 sparrow-engine==0.1.34   # MegaDetector V6; versão fixa porque fauna/pipeline.py lê os campos do resultado dele
-onnxruntime>=1.20        # classificador best.onnx, sem torch (1.25.1)
+onnxruntime>=1.20        # classificador (deepfaune_cabeca.onnx ou best.onnx), sem torch (1.25.1)
 numpy>=2.0               # (2.5.5)
 pillow>=10.0             # abrir, recortar e desenhar as fotos (13.0.0)
 pyyaml>=6.0              # config.yaml (6.0.5)
@@ -13,3 +13,5 @@ pyyaml>=6.0              # config.yaml (6.0.5)
 
 # Opcional, só depois de um treino novo, para criar o best.onnx (classificar.py --exportar-onnx):
 #   .venv-md\Scripts\python -m pip install ultralytics --extra-index-url https://download.pytorch.org/whl/cpu
+# Opcional, só para exportar o DeepFaune + cabeça (scripts/exportar_deepfaune.py):
+#   .venv-md\Scripts\python -m pip install timm scikit-learn onnx --extra-index-url https://download.pytorch.org/whl/cpu

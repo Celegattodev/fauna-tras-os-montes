@@ -106,10 +106,16 @@ def detector_do_config(det):
 
 
 class Classificador:
-    """Classificador YOLO-cls. `.onnx` roda só com onnxruntime (sem torch); `.pt` precisa do ultralytics."""
+    """Classificador de recortes. `.onnx` roda só com onnxruntime (sem torch); `.pt` (YOLO) precisa do ultralytics.
+
+    Dois tipos de ONNX, conforme os metadados do arquivo:
+      - YOLO-cls (ultralytics): recorte com margem, lado menor = imgsz + corte central, lote de 1;
+      - DeepFaune + cabeça (scripts/exportar_deepfaune.py, `preprocessamento: deepfaune`): recorte QUADRADO como o
+        do DeepFaune, redimensionado para imgsz x imgsz (bicúbico); a normalização está dentro do ONNX."""
 
     def __init__(self, peso, imgsz=224):
         self.peso, self.imgsz = Path(peso), imgsz
+        self.tipo, self.recorte = 'yolo', 'margem'
         if self.peso.suffix == '.onnx':
             import onnxruntime as ort
             self._sessao = ort.InferenceSession(str(self.peso), providers=['CPUExecutionProvider'])
@@ -117,17 +123,27 @@ class Classificador:
             self.nomes = {int(k): v for k, v in ast.literal_eval(meta['names']).items()}
             if 'imgsz' in meta:
                 self.imgsz = ast.literal_eval(meta['imgsz'])[0]
+            if meta.get('preprocessamento') == 'deepfaune':
+                self.tipo, self.recorte = 'deepfaune', meta.get('recorte', 'quadrado')
             self._entrada = self._sessao.get_inputs()[0].name
         else:
             from ultralytics import YOLO
             self._yolo = YOLO(str(self.peso))
             self.nomes = dict(self._yolo.names)
 
+    def recortar(self, img, caixa, margem):
+        """O recorte que este classificador espera: quadrado (DeepFaune) ou a caixa com margem (YOLO)."""
+        return recortar_quadrado(img, caixa) if self.recorte == 'quadrado' else recortar(img, caixa, margem)
+
     def _preparar(self, img):
-        """Igual aos transforms do ultralytics (torchvision Resize(imgsz) + CenterCrop): lado menor = imgsz
-        (o maior é truncado, como no torchvision), corte central arredondado, 0-1, CHW."""
-        w, h = img.size
         n = self.imgsz
+        if self.tipo == 'deepfaune':
+            # = transforms.Resize((n, n), BICUBIC) + ToTensor do DeepFaune (classifTools.py); Normalize está no ONNX
+            img = img.resize((n, n), Image.BICUBIC)
+            return np.asarray(img, dtype=np.float32).transpose(2, 0, 1) / 255.0
+        # Igual aos transforms do ultralytics (torchvision Resize(imgsz) + CenterCrop): lado menor = imgsz
+        # (o maior é truncado, como no torchvision), corte central arredondado, 0-1, CHW.
+        w, h = img.size
         img = img.resize((n, int(n * h / w)) if w <= h else (int(n * w / h), n), Image.BILINEAR)
         w, h = img.size
         x, y = int(round((w - n) / 2.0)), int(round((h - n) / 2.0))
@@ -142,8 +158,10 @@ class Classificador:
             return [(self.nomes[int(r.probs.top1)], float(r.probs.top1conf))
                     for r in self._yolo.predict(recortes, imgsz=self.imgsz, verbose=False)]
         lote = np.stack([self._preparar(r) for r in recortes])
-        # o modelo exportado tem lote fixo de 1: roda um por vez
-        probs = np.concatenate([self._sessao.run(None, {self._entrada: x[None]})[0] for x in lote])
+        if self.tipo == 'deepfaune':   # lote de tamanho livre: todos os animais da foto de uma vez
+            probs = self._sessao.run(None, {self._entrada: lote})[0]
+        else:   # o YOLO exportado tem lote fixo de 1: roda um por vez
+            probs = np.concatenate([self._sessao.run(None, {self._entrada: x[None]})[0] for x in lote])
         return [(self.nomes[int(p.argmax())], float(p.max())) for p in probs]
 
 
@@ -169,6 +187,19 @@ def recortar(img, caixa, margem):
     w, h = img.size
     return img.crop((int(max(0, x1 - margem * bw)), int(max(0, y1 - margem * bh)),
                      int(min(w, x2 + margem * bw)), int(min(h, y2 + margem * bh))))
+
+
+def recortar_quadrado(img, caixa):
+    """Recorte do DeepFaune (cropSquareCVtoPIL em detectTools.py): o lado menor da caixa cresce até igualar o
+    maior, centrado, sem margem; o que passa da borda da foto é cortado (perto da borda fica retangular)."""
+    x1, y1, x2, y2 = caixa
+    xs, ys = x2 - x1, y2 - y1
+    if xs > ys:
+        y1, y2 = y1 - int((xs - ys) / 2), y2 + int((xs - ys) / 2)
+    if ys > xs:
+        x1, x2 = x1 - int((ys - xs) / 2), x2 + int((ys - xs) / 2)
+    w, h = img.size
+    return img.crop((max(0, int(x1)), max(0, int(y1)), min(int(x2), w), min(int(y2), h)))
 
 
 def _fonte(tamanho):
@@ -319,7 +350,7 @@ class Triagem:
         dets = self.detector(img)
         animais = [d for d in dets if d.categoria == 'animal']
         for d, (classe, conf) in zip(animais, self.classificador.prever(
-                [recortar(img, d.caixa, self.margem) for d in animais])):
+                [self.classificador.recortar(img, d.caixa, self.margem) for d in animais])):
             d.classe, d.conf_classe = classe, conf
         destinos, automatica = decidir(dets, self.limiares, self.sempre_revisar)
         return dets, destinos, automatica
